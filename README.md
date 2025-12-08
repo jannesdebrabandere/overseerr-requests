@@ -1,0 +1,213 @@
+# Overseerr Requests for Home Assistant
+
+A custom Home Assistant integration that allows you to search for and request movies and TV shows through Overseerr using both services and voice commands.
+
+## Features
+
+- 🔍 **Search** for movies and TV shows in Overseerr
+- 🎬 **Request movies** with a simple service call or voice command
+- 📺 **Request TV shows** with season selection support
+- 🗣️ **Voice control** via Home Assistant Assist
+- 🔄 **Two-step workflow**: Search first, then confirm and request
+- 💾 **Smart caching** of search results for quick requests
+- 🎯 **User management** with default user configuration
+
+## Installation
+
+### HACS (Recommended)
+
+1. Open HACS in Home Assistant
+2. Click on "Integrations"
+3. Click the three dots in the top right corner
+4. Select "Custom repositories"
+5. Add the URL of this repository
+6. Select "Integration" as the category
+7. Click "Add"
+8. Search for "Overseerr Requests"
+9. Click "Download"
+10. Restart Home Assistant
+
+### Manual Installation
+
+1. Copy the `custom_components/overseerr_requests` folder to your Home Assistant's `custom_components` directory
+2. Restart Home Assistant
+
+## Configuration
+
+1. Go to **Settings** → **Devices & Services**
+2. Click **+ Add Integration**
+3. Search for "Overseerr Requests"
+4. Enter your Overseerr server URL (e.g., `http://overseerr.local:5055`)
+5. Enter your Overseerr API key (found in Overseerr under Settings → General)
+6. Select a default user for requests (optional)
+
+### Getting Your API Key
+
+1. Open Overseerr in your browser
+2. Go to **Settings** → **General**
+3. Scroll to **API Key** section
+4. Copy your API key
+
+## Usage
+
+### Services
+
+#### Search for Movies/TV Shows
+
+```yaml
+service: overseerr_requests.search
+data:
+  query: "Inception"
+```
+
+This will search Overseerr and cache the results for 5 minutes.
+
+#### Request a Movie
+
+```yaml
+service: overseerr_requests.request_movie
+data:
+  result_id: "27205"  # TMDb ID from search results
+  title: "Inception"  # Optional, for better logging
+  user_id: "1"  # Optional, uses default if not specified
+```
+
+#### Request a TV Show
+
+```yaml
+service: overseerr_requests.request_tv
+data:
+  result_id: "1396"  # TMDb ID from search results
+  seasons: [1, 2, 3]  # Optional, requests all seasons if not specified
+  title: "Breaking Bad"  # Optional, for better logging
+  user_id: "1"  # Optional, uses default if not specified
+```
+
+### Voice Commands
+
+Once configured, you can use the following voice commands with Home Assistant Assist:
+
+**Search:**
+- "Search for Inception in Overseerr"
+- "Find Breaking Bad in Overseerr"
+
+**Request Movies:**
+- "Request the movie Inception"
+- "Add the movie Interstellar"
+- "Download the movie The Matrix"
+
+**Request TV Shows:**
+- "Request the show Breaking Bad"
+- "Add the TV show Game of Thrones season 1"
+- "Download the show The Office"
+
+### Automations
+
+#### Example: Search and Request via Automation
+
+```yaml
+automation:
+  - alias: "Request Movie from Voice"
+    trigger:
+      - platform: conversation
+        command:
+          - "Download {title} for me"
+    action:
+      # First, search for the movie
+      - service: overseerr_requests.search
+        data:
+          query: "{{ trigger.slots.title }}"
+      # Wait a moment for search to complete
+      - delay:
+          seconds: 2
+      # Then request (you'd need to parse results, this is simplified)
+      - service: overseerr_requests.request_movie
+        data:
+          result_id: "{{ ... }}"  # Extract from search results
+          title: "{{ trigger.slots.title }}"
+```
+
+#### Example: Scheduled Movie Request
+
+```yaml
+automation:
+  - alias: "Request Weekly Movie"
+    trigger:
+      - platform: time
+        at: "20:00:00"
+    condition:
+      - condition: time
+        weekday:
+          - fri
+    action:
+      - service: overseerr_requests.search
+        data:
+          query: "Top Gun Maverick"
+      - delay:
+          seconds: 2
+      - service: overseerr_requests.request_movie
+        data:
+          result_id: "361743"
+```
+
+## Workflow Examples
+
+### Two-Step Request Process
+
+1. **Search**: Use the search service to find what you want
+2. **Review**: Check the logs or build a UI to see the results
+3. **Request**: Use the request service with the TMDb ID from search results
+
+### Voice-Activated Request
+
+Simply say:
+- "Hey Home Assistant, request the movie Inception"
+- The integration will automatically search and request the top result
+
+## Troubleshooting
+
+### Connection Issues
+
+- Verify your Overseerr URL is correct and accessible from Home Assistant
+- Check that your API key is valid
+- Ensure Overseerr is running and reachable
+
+### No Results Found
+
+- Check your search query spelling
+- Verify Overseerr can search (test in the Overseerr UI)
+- Check Home Assistant logs for detailed error messages
+
+### Request Fails
+
+- Ensure the media isn't already requested/available in Overseerr
+- Check that your user has permission to make requests
+- Verify the TMDb ID is correct
+
+## Logs
+
+Enable debug logging for troubleshooting:
+
+```yaml
+logger:
+  default: info
+  logs:
+    custom_components.overseerr_requests: debug
+```
+
+## Credits
+
+Inspired by:
+- [Hassarr](https://github.com/TegridyTate/Hassarr) by TegridyTate
+- The official Home Assistant Overseerr integration
+
+## Support
+
+For issues, feature requests, or questions:
+- Open an issue on GitHub
+- Check existing issues for solutions
+
+## License
+
+MIT License - see LICENSE file for details
+
