@@ -35,11 +35,18 @@ class OverseerrDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     async def _async_update_data(self) -> dict[str, Any]:
         """Update data via library."""
         try:
-            # Test connection
-            if not await self.client.test_connection():
-                raise UpdateFailed("Failed to connect to Overseerr")
+            # Get status and request counts
+            status = await self.client.get_status()
+            request_count = await self.client.get_request_count()
             
-            return {"status": "connected"}
+            return {
+                "status": "connected",
+                "version": status.get("version", "Unknown"),
+                "total_requests": request_count.get("total", 0),
+                "pending_requests": request_count.get("pending", 0),
+                "approved_requests": request_count.get("approved", 0),
+                "available_requests": request_count.get("available", 0),
+            }
         except OverseerrApiError as err:
             raise UpdateFailed(f"Error communicating with API: {err}") from err
 

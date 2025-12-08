@@ -106,6 +106,28 @@ class OverseerrApiClient:
         except OverseerrApiError:
             return False
 
+    async def get_status(self) -> dict[str, Any]:
+        """Get Overseerr status."""
+        try:
+            return await self._request("GET", ENDPOINT_STATUS)
+        except OverseerrApiError as err:
+            _LOGGER.error("Failed to get status: %s", err)
+            raise
+
+    async def get_request_count(self) -> dict[str, int]:
+        """Get request counts."""
+        try:
+            response = await self._request("GET", f"{API_BASE}/request/count")
+            return {
+                "total": response.get("total", 0),
+                "pending": response.get("pending", 0),
+                "approved": response.get("approved", 0),
+                "available": response.get("available", 0),
+            }
+        except OverseerrApiError as err:
+            _LOGGER.error("Failed to get request count: %s", err)
+            return {"total": 0, "pending": 0, "approved": 0, "available": 0}
+
     async def get_users(self) -> list[dict[str, Any]]:
         """Get list of users."""
         try:
