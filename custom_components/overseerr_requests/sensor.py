@@ -1,13 +1,15 @@
 """Sensor platform for Overseerr Requests."""
 from __future__ import annotations
 
+from typing import Any
+
 from homeassistant.components.sensor import (
     SensorDeviceClass,
     SensorEntity,
     SensorStateClass,
 )
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -23,6 +25,7 @@ async def async_setup_entry(
 ) -> None:
     """Set up Overseerr sensor platform."""
     coordinator = hass.data[DOMAIN][entry.entry_id]["coordinator"]
+    entry_data = hass.data[DOMAIN][entry.entry_id]
 
     sensors = [
         OverseerrStatusSensor(coordinator, entry),
@@ -30,6 +33,7 @@ async def async_setup_entry(
         OverseerrTotalRequestsSensor(coordinator, entry),
         OverseerrApprovedRequestsSensor(coordinator, entry),
         OverseerrAvailableRequestsSensor(coordinator, entry),
+        OverseerrLastSearchResultSensor(entry, entry_data),
     ]
 
     async_add_entities(sensors)
@@ -175,4 +179,103 @@ class OverseerrAvailableRequestsSensor(OverseerrSensorBase):
     def native_value(self) -> int:
         """Return the state of the sensor."""
         return self.coordinator.data.get("available_requests", 0)
+
+
+class OverseerrLastSearchResultSensor(SensorEntity):
+    """Sensor for last search result."""
+
+    _attr_name = "Last Search Result"
+    _attr_icon = "mdi:movie-search"
+    _attr_has_entity_name = True
+
+    def __init__(
+        self,
+        entry: ConfigEntry,
+        entry_data: dict[str, Any],
+    ) -> None:
+        """Initialize the sensor."""
+        self._entry = entry
+        self._entry_data = entry_data
+        self._attr_unique_id = f"{entry.entry_id}_last_search_result"
+        self._attr_device_info = {
+            "identifiers": {(DOMAIN, entry.entry_id)},
+            "name": "Overseerr",
+            "manufacturer": "Overseerr",
+            "model": "Media Request Manager",
+        }
+
+    @property
+    def native_value(self) -> str:
+        """Return the state of the sensor."""
+        results = self._entry_data.get("last_search_results", [])
+        if not results:
+            return "No results"
+        
+        # Return the first result title
+        return results[0].get("title", "Unknown")
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Return extra attributes."""
+        results = self._entry_data.get("last_search_results", [])
+        query = self._entry_data.get("last_search_query", "")
+        
+        if not results:
+            return {
+                "query": query,
+                "result_count": 0,
+                "results": [],
+            }
+        
+        first_result = results[0]
+        
+        # Build thumbnail URL if available
+        poster_path = first_result.get("poster_path")
+        thumbnail = None
+        if poster_path:
+            thumbnail = f"https://image.tmdb.org/t/p/w500{poster_path}"
+        
+        return {
+            "query": query,
+            "result_count": len(results),
+            "tmdb_id": first_result.get("tmdb_id"),
+            "title": first_result.get("title"),
+            "media_type": first_result.get("media_type"),
+            "year": first_result.get("year"),
+            "overview": first_result.get("overview"),
+            "poster_path": poster_path,
+            "entity_picture": thumbnail,
+            "results": [
+                {
+                    "tmdb_id": r.get("tmdb_id"),
+                    "title": r.get("title"),
+                    "media_type": r.get("media_type"),
+                    "year": r.get("year"),
+                }
+                for r in results[:5]  # First 5 results
+            ],
+        }
+
+    @property
+    def entity_picture(self) -> str | None:
+        """Return the entity picture."""
+        results = self._entry_data.get("last_search_results", [])
+        if not results:
+            return None
+        
+        poster_path = results[0].get("poster_path")
+        if poster_path:
+            return f"https://image.tmdb.org/t/p/w500{poster_path}"
+        return None
+
+    @callback
+    def async_update_callback(self) -> None:
+        """Update the sensor when search results change."""
+        self.async_write_ha_state()
+
+    async def async_added_to_hass(self) -> None:
+        """Register update callback."""
+        await super().async_added_to_hass()
+        # Force initial update
+        self.async_write_ha_state()
 

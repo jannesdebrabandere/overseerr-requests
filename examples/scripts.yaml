@@ -1,0 +1,105 @@
+# Example Scripts for Overseerr Requests
+# Add these to your scripts.yaml file
+
+# Quick search and request movie workflow
+overseerr_quick_request_movie:
+  alias: "Overseerr: Quick Request Movie"
+  description: "Search and request the first movie result"
+  fields:
+    title:
+      description: "Movie title to search for"
+      example: "Inception"
+      required: true
+  sequence:
+    - service: text.set_value
+      target:
+        entity_id: text.overseerr_search_query
+      data:
+        value: "{{ title }}"
+    - service: button.press
+      target:
+        entity_id: button.overseerr_search
+    - delay:
+        seconds: 2
+    - service: button.press
+      target:
+        entity_id: button.overseerr_request_movie
+
+# Quick search and request TV show workflow
+overseerr_quick_request_tv:
+  alias: "Overseerr: Quick Request TV Show"
+  description: "Search and request the first TV show result"
+  fields:
+    title:
+      description: "TV show title to search for"
+      example: "Breaking Bad"
+      required: true
+  sequence:
+    - service: text.set_value
+      target:
+        entity_id: text.overseerr_search_query
+      data:
+        value: "{{ title }}"
+    - service: button.press
+      target:
+        entity_id: button.overseerr_search
+    - delay:
+        seconds: 2
+    - service: button.press
+      target:
+        entity_id: button.overseerr_request_tv
+
+# Search only (no request)
+overseerr_search_only:
+  alias: "Overseerr: Search Only"
+  description: "Search for media without requesting"
+  fields:
+    title:
+      description: "Title to search for"
+      example: "The Matrix"
+      required: true
+  sequence:
+    - service: text.set_value
+      target:
+        entity_id: text.overseerr_search_query
+      data:
+        value: "{{ title }}"
+    - service: button.press
+      target:
+        entity_id: button.overseerr_search
+
+# Request specific item by TMDb ID
+overseerr_request_by_id:
+  alias: "Overseerr: Request by TMDb ID"
+  description: "Request a specific movie or TV show by TMDb ID"
+  fields:
+    tmdb_id:
+      description: "TMDb ID of the media"
+      example: "27205"
+      required: true
+    media_type:
+      description: "Type of media (movie or tv)"
+      example: "movie"
+      required: true
+      selector:
+        select:
+          options:
+            - movie
+            - tv
+  sequence:
+    - choose:
+        - conditions:
+            - condition: template
+              value_template: "{{ media_type == 'movie' }}"
+          sequence:
+            - service: overseerr_requests.request_movie
+              data:
+                result_id: "{{ tmdb_id }}"
+        - conditions:
+            - condition: template
+              value_template: "{{ media_type == 'tv' }}"
+          sequence:
+            - service: overseerr_requests.request_tv
+              data:
+                result_id: "{{ tmdb_id }}"
+

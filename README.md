@@ -67,9 +67,25 @@ Once configured, the integration creates the following entities:
 
 #### Buttons
 
+- **Search** - Performs search based on the query in the text input
+- **Request Movie** - Requests the first movie from search results
+- **Request TV Show** - Requests the first TV show from search results (all seasons)
 - **Clear Search Cache** - Clears the cached search results
 
+#### Text Input
+
+- **Search Query** - Enter the movie or TV show title you want to search for
+
 All entities are grouped under a single Overseerr device in Home Assistant.
+
+### Quick Start Workflow
+
+1. **Type** a movie/TV show name in the **Search Query** text input
+2. **Press** the **Search** button
+3. **View** the **Last Search Result** sensor to see what was found (with thumbnail!)
+4. **Press** either **Request Movie** or **Request TV Show** button to request it
+
+That's it! No complex service calls needed.
 
 ### Services
 
@@ -121,6 +137,96 @@ Once configured, you can use the following voice commands with Home Assistant As
 - "Request the show Breaking Bad"
 - "Add the TV show Game of Thrones season 1"
 - "Download the show The Office"
+
+### Scripts & Automations
+
+The integration includes ready-to-use scripts and automations in the `examples/` folder. Copy them to your Home Assistant configuration!
+
+#### Quick Request Scripts
+
+Add these scripts to your `scripts.yaml`:
+
+**Quick Movie Request:**
+```yaml
+overseerr_quick_request_movie:
+  alias: "Overseerr: Quick Request Movie"
+  fields:
+    title:
+      description: "Movie title to search for"
+      required: true
+  sequence:
+    - service: text.set_value
+      target:
+        entity_id: text.overseerr_search_query
+      data:
+        value: "{{ title }}"
+    - service: button.press
+      target:
+        entity_id: button.overseerr_search
+    - delay:
+        seconds: 2
+    - service: button.press
+      target:
+        entity_id: button.overseerr_request_movie
+```
+
+**Quick TV Show Request:**
+```yaml
+overseerr_quick_request_tv:
+  alias: "Overseerr: Quick Request TV Show"
+  fields:
+    title:
+      description: "TV show title to search for"
+      required: true
+  sequence:
+    - service: text.set_value
+      target:
+        entity_id: text.overseerr_search_query
+      data:
+        value: "{{ title }}"
+    - service: button.press
+      target:
+        entity_id: button.overseerr_search
+    - delay:
+        seconds: 2
+    - service: button.press
+      target:
+        entity_id: button.overseerr_request_tv
+```
+
+Now you can call: `script.overseerr_quick_request_movie` with `title: "Inception"`
+
+#### Voice Command Automations
+
+**Request Movie via Voice:**
+```yaml
+- alias: "Overseerr: Voice Request Movie"
+  trigger:
+    - platform: conversation
+      command:
+        - "Download movie {title}"
+        - "Request movie {title}"
+  action:
+    - service: script.overseerr_quick_request_movie
+      data:
+        title: "{{ trigger.slots.title }}"
+```
+
+**Request TV via Voice:**
+```yaml
+- alias: "Overseerr: Voice Request TV"
+  trigger:
+    - platform: conversation
+      command:
+        - "Download show {title}"
+        - "Request show {title}"
+  action:
+    - service: script.overseerr_quick_request_tv
+      data:
+        title: "{{ trigger.slots.title }}"
+```
+
+More examples available in the `examples/` directory!
 
 ### Automations
 
