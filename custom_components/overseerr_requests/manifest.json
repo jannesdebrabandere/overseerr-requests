@@ -4,7 +4,7 @@
   "codeowners": [],
   "config_flow": true,
   "dependencies": [],
-  "documentation": "https://github.com/your-username/overseerr-requests",
+  "documentation": "https://github.com/jannesdebrabandere/overseerr-requests",
   "integration_type": "hub",
   "iot_class": "cloud_polling",
   "requirements": [],
