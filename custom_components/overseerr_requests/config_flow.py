@@ -132,7 +132,7 @@ class OverseerrRequestsConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         config_entry: config_entries.ConfigEntry,
     ) -> OverseerrRequestsOptionsFlow:
         """Get the options flow for this handler."""
-        return OverseerrRequestsOptionsFlow(config_entry)
+        return OverseerrRequestsOptionsFlow()
 
 
 class OverseerrRequestsOptionsFlow(config_entries.OptionsFlow):
