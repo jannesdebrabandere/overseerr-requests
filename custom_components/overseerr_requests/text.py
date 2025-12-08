@@ -30,7 +30,7 @@ class OverseerrSearchText(TextEntity):
     _attr_name = "Search Query"
     _attr_icon = "mdi:magnify"
     _attr_has_entity_name = True
-    _attr_native_min = 1
+    _attr_native_min = 0
     _attr_native_max = 255
 
     def __init__(
@@ -48,7 +48,9 @@ class OverseerrSearchText(TextEntity):
             "manufacturer": "Overseerr",
             "model": "Media Request Manager",
         }
-        self._attr_native_value = ""
+        # Initialize with empty value in entry_data
+        if "search_query" not in self._entry_data:
+            self._entry_data["search_query"] = ""
 
     @property
     def native_value(self) -> str:
