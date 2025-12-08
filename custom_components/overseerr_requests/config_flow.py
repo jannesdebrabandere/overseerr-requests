@@ -138,11 +138,6 @@ class OverseerrRequestsConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 class OverseerrRequestsOptionsFlow(config_entries.OptionsFlow):
     """Handle options flow for Overseerr Requests."""
 
-    def __init__(self, config_entry: config_entries.ConfigEntry) -> None:
-        """Initialize options flow."""
-        self.config_entry = config_entry
-        self._users: list[dict[str, Any]] = []
-
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> FlowResult:
@@ -160,15 +155,16 @@ class OverseerrRequestsOptionsFlow(config_entries.OptionsFlow):
             session=session,
         )
 
+        users: list[dict[str, Any]] = []
         try:
-            self._users = await client.get_users()
+            users = await client.get_users()
         except Exception as err:  # pylint: disable=broad-except
             _LOGGER.error("Failed to get users: %s", err)
             errors["base"] = ERROR_CONNECTION
 
         # Create options for user selection
         user_options = {}
-        for user in self._users:
+        for user in users:
             user_id = str(user.get("id"))
             display_name = user.get("displayName") or user.get("email") or f"User {user_id}"
             user_options[user_id] = display_name
