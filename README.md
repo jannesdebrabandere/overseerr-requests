@@ -11,6 +11,9 @@ A custom Home Assistant integration that allows you to search for and request mo
 - 🔄 **Two-step workflow**: Search first, then confirm and request
 - 💾 **Smart caching** of search results for quick requests
 - 🎯 **User management** with default user configuration
+- 📊 **Sensors** for monitoring Overseerr status and request counts
+- 🔘 **Buttons** for cache management and quick actions
+- 📱 **Device** with all entities grouped together in the UI
 
 ## Installation
 
@@ -49,6 +52,24 @@ A custom Home Assistant integration that allows you to search for and request mo
 4. Copy your API key
 
 ## Usage
+
+### Entities
+
+Once configured, the integration creates the following entities:
+
+#### Sensors
+
+- **Status** - Connection status to Overseerr (connected/disconnected)
+- **Pending Requests** - Number of requests awaiting approval
+- **Total Requests** - Total number of requests made
+- **Approved Requests** - Number of approved requests
+- **Available Requests** - Number of requests that are now available
+
+#### Buttons
+
+- **Clear Search Cache** - Clears the cached search results
+
+All entities are grouped under a single Overseerr device in Home Assistant.
 
 ### Services
 
