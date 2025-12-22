@@ -3,34 +3,39 @@ intents:
   OverseerrSearch:
     data:
       - sentences:
-          - "search [for] {title} in overseerr"
-          - "search [for] {title} [on] overseerr"
-          - "find {title} in overseerr"
-          - "look [up] {title} in overseerr"
+          - "search [for] [the] [movie] [show] {title} [in] [on] overseerr"
+          - "find [the] [movie] [show] {title} [in] [on] overseerr"
+          - "look [up] [the] [movie] [show] {title} [in] [on] overseerr"
+          - "search [for] {title}"
+          - "find {title}"
 
   OverseerrRequestMovie:
     data:
       - sentences:
-          - "request [the] movie {title}"
-          - "add [the] movie {title}"
-          - "download [the] movie {title}"
-          - "get [the] movie {title}"
-          - "request {title} [as a] movie"
-          - "add {title} [to] overseerr [as a] movie"
+          - "request [the] [movie] {title}"
+          - "add [the] [movie] {title}"
+          - "download [the] [movie] {title}"
+          - "get [the] [movie] {title}"
+          - "request {title} [as a] [movie]"
+          - "add {title} [to] overseerr [as a] [movie]"
+          - "I want [to watch] [to see] [the movie] {title}"
+          - "I'd like [to watch] [to see] [the movie] {title}"
 
   OverseerrRequestTV:
     data:
       - sentences:
-          - "request [the] [tv] show {title}"
-          - "add [the] [tv] show {title}"
-          - "download [the] [tv] show {title}"
-          - "get [the] [tv] show {title}"
-          - "request {title} [as a] [tv] show"
-          - "add {title} [to] overseerr [as a] [tv] show"
-          - "request [the] [tv] show {title} season {season}"
-          - "add [the] [tv] show {title} season {season}"
-          - "download [the] [tv] show {title} season {season}"
-          - "get [the] [tv] show {title} season {season}"
+          - "request [the] [tv] [show] [series] {title}"
+          - "add [the] [tv] [show] [series] {title}"
+          - "download [the] [tv] [show] [series] {title}"
+          - "get [the] [tv] [show] [series] {title}"
+          - "request {title} [as a] [tv] [show] [series]"
+          - "add {title} [to] overseerr [as a] [tv] [show] [series]"
+          - "request [the] [tv] [show] [series] {title} season {season}"
+          - "add [the] [tv] [show] [series] {title} season {season}"
+          - "download [the] [tv] [show] [series] {title} season {season}"
+          - "get [the] [tv] [show] [series] {title} season {season}"
+          - "I want [to watch] [to see] [the] [tv] [show] [series] {title}"
+          - "I'd like [to watch] [to see] [the] [tv] [show] [series] {title}"
 
 lists:
   season:

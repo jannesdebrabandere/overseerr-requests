@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 import logging
+from urllib.parse import quote
 
 import aiohttp
 import async_timeout
@@ -128,6 +129,89 @@ class OverseerrApiClient:
             _LOGGER.error("Failed to get request count: %s", err)
             return {"total": 0, "pending": 0, "approved": 0, "available": 0}
 
+    async def get_requests(
+        self,
+        take: int = 20,
+        skip: int = 0,
+        filter: str = "all",
+    ) -> dict[str, Any]:
+        """Get list of requests."""
+        try:
+            params = {
+                "take": take,
+                "skip": skip,
+                "filter": filter,
+            }
+            response = await self._request("GET", ENDPOINT_REQUEST, params=params)
+            return response
+        except OverseerrApiError as err:
+            _LOGGER.error("Failed to get requests: %s", err)
+            return {"results": [], "pageInfo": {}}
+
+    async def get_request_by_id(self, request_id: int) -> dict[str, Any]:
+        """Get specific request details."""
+        try:
+            response = await self._request("GET", f"{ENDPOINT_REQUEST}/{request_id}")
+            return response
+        except OverseerrApiError as err:
+            _LOGGER.error("Failed to get request ID %s: %s", request_id, err)
+            raise
+
+    async def check_media_status(
+        self,
+        tmdb_id: int,
+        media_type: str,
+    ) -> dict[str, Any]:
+        """Check if media is available or requested."""
+        try:
+            endpoint = f"{ENDPOINT_MOVIE if media_type == MEDIA_TYPE_MOVIE else ENDPOINT_TV}/{tmdb_id}"
+            response = await self._request("GET", endpoint)
+            
+            media_info = response.get("mediaInfo")
+            if not media_info:
+                return {
+                    "available": False,
+                    "requested": False,
+                    "status": None,
+                }
+            
+            return {
+                "available": media_info.get("status") == 5,  # 5 = AVAILABLE
+                "requested": media_info.get("status") in [2, 3, 4],  # PENDING, PROCESSING, PARTIALLY_AVAILABLE
+                "status": media_info.get("status"),
+                "requests": media_info.get("requests", []),
+            }
+        except OverseerrApiError as err:
+            _LOGGER.error("Failed to check media status for ID %s: %s", tmdb_id, err)
+            return {
+                "available": False,
+                "requested": False,
+                "status": None,
+            }
+
+    async def get_tv_seasons_status(self, tv_id: int) -> dict[int, dict[str, Any]]:
+        """Get status of TV show seasons."""
+        try:
+            response = await self._request("GET", f"{ENDPOINT_TV}/{tv_id}")
+            seasons_status = {}
+            
+            for season in response.get("seasons", []):
+                season_number = season.get("seasonNumber", 0)
+                if season_number == 0:  # Skip specials
+                    continue
+                
+                seasons_status[season_number] = {
+                    "available": season.get("status") == 5,  # AVAILABLE
+                    "requested": season.get("status") in [2, 3, 4],  # PENDING, PROCESSING, PARTIALLY_AVAILABLE
+                    "status": season.get("status"),
+                    "episode_count": season.get("episodeCount", 0),
+                }
+            
+            return seasons_status
+        except OverseerrApiError as err:
+            _LOGGER.error("Failed to get TV seasons status for ID %s: %s", tv_id, err)
+            return {}
+
     async def get_users(self) -> list[dict[str, Any]]:
         """Get list of users."""
         try:
@@ -146,10 +230,12 @@ class OverseerrApiClient:
     async def search(self, query: str) -> list[dict[str, Any]]:
         """Search for movies and TV shows."""
         try:
+            # URL encode the query to handle special characters
+            encoded_query = quote(query)
             response = await self._request(
                 "GET",
                 ENDPOINT_SEARCH,
-                params={"query": query, "page": 1},
+                params={"query": encoded_query, "page": 1},
             )
             results = response.get("results", [])
             

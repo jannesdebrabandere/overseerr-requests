@@ -26,12 +26,20 @@ from .const import (
 _LOGGER = logging.getLogger(__name__)
 
 
+_INTENTS_REGISTERED = False
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Set up conversation intents for this entry."""
-    # Register intents
-    intent.async_register(hass, OverseerrSearchIntent())
-    intent.async_register(hass, OverseerrRequestMovieIntent())
-    intent.async_register(hass, OverseerrRequestTVIntent())
+    global _INTENTS_REGISTERED
+    
+    # Register intents only once globally (not per entry)
+    if not _INTENTS_REGISTERED:
+        intent.async_register(hass, OverseerrSearchIntent())
+        intent.async_register(hass, OverseerrRequestMovieIntent())
+        intent.async_register(hass, OverseerrRequestTVIntent())
+        _INTENTS_REGISTERED = True
+        _LOGGER.info("Registered Overseerr conversation intents")
 
 
 class OverseerrSearchIntent(intent.IntentHandler):
@@ -47,6 +55,8 @@ class OverseerrSearchIntent(intent.IntentHandler):
         hass = intent_obj.hass
         slots = self.async_validate_slots(intent_obj.slots)
         query = slots["title"]["value"]
+        
+        _LOGGER.info("OverseerrSearch intent triggered for: %s", query)
 
         # Get the first available entry
         if DOMAIN not in hass.data or not hass.data[DOMAIN]:
@@ -106,6 +116,8 @@ class OverseerrRequestMovieIntent(intent.IntentHandler):
         hass = intent_obj.hass
         slots = self.async_validate_slots(intent_obj.slots)
         query = slots["title"]["value"]
+        
+        _LOGGER.info("OverseerrRequestMovie intent triggered for: %s", query)
 
         # Get the first available entry
         if DOMAIN not in hass.data or not hass.data[DOMAIN]:
@@ -175,6 +187,8 @@ class OverseerrRequestTVIntent(intent.IntentHandler):
         slots = self.async_validate_slots(intent_obj.slots)
         query = slots["title"]["value"]
         season_str = slots.get("season", {}).get("value")
+        
+        _LOGGER.info("OverseerrRequestTV intent triggered for: %s (season: %s)", query, season_str)
 
         # Parse season
         seasons = None

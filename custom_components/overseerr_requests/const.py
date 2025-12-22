@@ -47,3 +47,18 @@ ERROR_INVALID_REQUEST = "invalid_request"
 DEFAULT_TIMEOUT = 10
 DEFAULT_SCAN_INTERVAL = 300  # 5 minutes
 
+# Request Status
+STATUS_PENDING = "pending"
+STATUS_APPROVED = "approved"
+STATUS_DECLINED = "declined"
+STATUS_AVAILABLE = "available"
+STATUS_PROCESSING = "processing"
+STATUS_FAILED = "failed"
+
+# Events
+EVENT_MEDIA_REQUESTED = "overseerr_media_requested"
+EVENT_MEDIA_STATUS_CHANGED = "overseerr_media_status_changed"
+
+# Webhook
+WEBHOOK_ID = "overseerr_requests_webhook"
+

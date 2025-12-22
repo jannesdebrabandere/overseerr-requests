@@ -6,7 +6,9 @@ import logging
 from typing import Any
 
 import voluptuous as vol
+from aiohttp import web
 
+from homeassistant.components.webhook import async_register as webhook_register, async_unregister as webhook_unregister
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_API_KEY, CONF_URL, Platform
 from homeassistant.core import HomeAssistant, ServiceCall
@@ -29,17 +31,140 @@ from .const import (
     CACHE_EXPIRY_SECONDS,
     CONF_USER_ID,
     DOMAIN,
+    EVENT_MEDIA_REQUESTED,
+    EVENT_MEDIA_STATUS_CHANGED,
     MEDIA_TYPE_MOVIE,
     MEDIA_TYPE_TV,
     SERVICE_REQUEST_MOVIE,
     SERVICE_REQUEST_TV,
     SERVICE_SEARCH,
+    STATUS_APPROVED,
+    STATUS_AVAILABLE,
+    STATUS_DECLINED,
+    STATUS_FAILED,
+    STATUS_PENDING,
+    STATUS_PROCESSING,
+    WEBHOOK_ID,
 )
 from .coordinator import OverseerrDataUpdateCoordinator
 
 _LOGGER = logging.getLogger(__name__)
 
-PLATFORMS: list[Platform] = [Platform.SENSOR, Platform.BUTTON, Platform.TEXT]
+PLATFORMS: list[Platform] = [
+    Platform.SENSOR,
+    Platform.BUTTON,
+    Platform.TEXT,
+    Platform.EVENT,
+]
+
+
+async def async_handle_webhook(
+    hass: HomeAssistant, webhook_id: str, request: web.Request
+) -> web.Response:
+    """Handle webhook POST."""
+    try:
+        data = await request.json()
+    except ValueError:
+        _LOGGER.error("Received invalid JSON from Overseerr webhook")
+        return web.Response(status=400)
+
+    _LOGGER.info("Received Overseerr webhook for webhook_id: %s", webhook_id)
+    _LOGGER.debug("Full webhook data: %s", data)
+
+    # Extract entry_id from webhook_id (format: overseerr_requests_webhook-ENTRY_ID)
+    if not webhook_id.startswith(f"{WEBHOOK_ID}-"):
+        _LOGGER.error("Invalid webhook_id format: %s", webhook_id)
+        return web.Response(status=400)
+    
+    entry_id = webhook_id[len(f"{WEBHOOK_ID}-"):]
+    
+    if DOMAIN not in hass.data or entry_id not in hass.data[DOMAIN]:
+        _LOGGER.error("Received webhook for unknown entry_id: %s", entry_id)
+        return web.Response(status=404)
+
+    entry_data = hass.data[DOMAIN][entry_id]
+
+    # Parse webhook data
+    notification_type = data.get("notification_type", "")
+    subject = data.get("subject", "")
+    media = data.get("media") or {}
+    request_data = data.get("request") or {}
+    
+    # Handle test notification
+    if notification_type == "TEST_NOTIFICATION":
+        _LOGGER.info("Received test notification from Overseerr - webhook is working!")
+        return web.Response(status=200)
+    
+    media_type = media.get("media_type", "")
+    tmdb_id = media.get("tmdbId")
+    poster_image = media.get("image")
+    
+    # Map Overseerr notification types to our status values
+    status_map = {
+        "MEDIA_PENDING": STATUS_PENDING,
+        "MEDIA_APPROVED": STATUS_APPROVED,
+        "MEDIA_AUTO_APPROVED": STATUS_APPROVED,
+        "MEDIA_AVAILABLE": STATUS_AVAILABLE,
+        "MEDIA_DECLINED": STATUS_DECLINED,
+        "MEDIA_FAILED": STATUS_FAILED,
+    }
+    
+    status = status_map.get(notification_type, STATUS_PROCESSING)
+    
+    # Handle poster URL - Overseerr sends full URL, not just path
+    poster_url = None
+    if poster_image:
+        # If it's already a full URL, use it as-is
+        if poster_image.startswith("http"):
+            poster_url = poster_image
+        else:
+            # If it's just a path, prepend the base URL
+            poster_url = f"https://image.tmdb.org/t/p/w500{poster_image}"
+    
+    # Store the webhook data for sensors to access
+    webhook_data = {
+        "title": subject,
+        "tmdb_id": tmdb_id,
+        "media_type": media_type,
+        "status": status,
+        "poster_url": poster_url,
+        "timestamp": datetime.now().timestamp(),
+        "notification_type": notification_type,
+        "seasons": request_data.get("seasons", []),
+    }
+    
+    # Store in appropriate cache based on media type
+    if media_type == "movie":
+        entry_data["last_movie_request"] = webhook_data
+        _LOGGER.info("Updated last_movie_request: %s (status: %s)", subject, status)
+    elif media_type == "tv":
+        entry_data["last_tv_request"] = webhook_data
+        _LOGGER.info("Updated last_tv_request: %s (status: %s)", subject, status)
+    else:
+        _LOGGER.warning("Unknown media_type from webhook: %s", media_type)
+    
+    # Fire Home Assistant event
+    hass.bus.async_fire(
+        EVENT_MEDIA_STATUS_CHANGED,
+        {
+            "media_type": media_type,
+            "title": subject,
+            "tmdb_id": tmdb_id,
+            "status": status,
+            "poster_url": poster_url,
+            "notification_type": notification_type,
+        },
+    )
+    
+    _LOGGER.info(
+        "Processed webhook: %s - %s (%s) - Fired event: %s",
+        notification_type,
+        subject,
+        status,
+        EVENT_MEDIA_STATUS_CHANGED,
+    )
+    
+    return web.Response(status=200)
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -62,13 +187,49 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         "config": entry.data,
         "search_cache": {},
         "cache_expiry": {},
+        "last_movie_request": None,
+        "last_tv_request": None,
+        "last_search_results": [],
+        "last_search_query": "",
     }
+
+    # Register webhook
+    webhook_id = f"{WEBHOOK_ID}-{entry.entry_id}"
+    webhook_register(
+        hass,
+        DOMAIN,
+        "Overseerr",
+        webhook_id,
+        async_handle_webhook,
+    )
+    
+    # Store webhook_id for cleanup
+    hass.data[DOMAIN][entry.entry_id]["webhook_id"] = webhook_id
+    
+    # Get base URL - prefer external URL, fallback to internal URL or construct from internal URL
+    base_url = hass.config.external_url or hass.config.internal_url
+    if not base_url:
+        # Fallback: construct URL from network configuration
+        base_url = f"http://{hass.config.api.host}:{hass.config.api.port}"
+    
+    webhook_url = f"{base_url}/api/webhook/{webhook_id}"
+    _LOGGER.info(
+        "Registered Overseerr webhook at: %s",
+        webhook_url,
+    )
+    _LOGGER.info(
+        "Configure this URL in Overseerr: Settings → Notifications → Webhook"
+    )
 
     # Set up platforms
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
     # Register services
     await _async_setup_services(hass, entry)
+    
+    # Set up conversation intents (not an entity platform, so call directly)
+    from . import conversation
+    await conversation.async_setup_entry(hass, entry)
 
     return True
 
@@ -81,6 +242,12 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 
     if unload_ok:
+        # Unregister webhook
+        webhook_id = hass.data[DOMAIN][entry.entry_id].get("webhook_id")
+        if webhook_id:
+            webhook_unregister(hass, webhook_id)
+            _LOGGER.info("Unregistered webhook: %s", webhook_id)
+        
         hass.data[DOMAIN].pop(entry.entry_id)
 
     return unload_ok
@@ -114,6 +281,10 @@ async def _async_setup_services(hass: HomeAssistant, entry: ConfigEntry) -> None
                 entry_data["cache_expiry"][result_key] = datetime.now() + timedelta(
                     seconds=CACHE_EXPIRY_SECONDS
                 )
+            
+            # Store for last search result sensor
+            entry_data["last_search_results"] = results
+            entry_data["last_search_query"] = query
             
             # Return results via service response
             _LOGGER.info(
@@ -171,6 +342,36 @@ async def _async_setup_services(hass: HomeAssistant, entry: ConfigEntry) -> None
                 title,
                 movie_id,
             )
+            
+            # Get poster from cache if available
+            poster_url = None
+            result_key = f"result_{movie_id}"
+            cached_result = _get_cached_item(entry_data, result_key)
+            if cached_result and cached_result.get("poster_path"):
+                poster_url = f"https://image.tmdb.org/t/p/w500{cached_result['poster_path']}"
+            
+            # Store the request data
+            request_data = {
+                "title": title,
+                "tmdb_id": movie_id,
+                "media_type": MEDIA_TYPE_MOVIE,
+                "status": STATUS_PENDING,
+                "poster_url": poster_url,
+                "timestamp": datetime.now().timestamp(),
+            }
+            entry_data["last_movie_request"] = request_data
+            
+            # Fire event
+            hass.bus.async_fire(
+                EVENT_MEDIA_REQUESTED,
+                {
+                    "media_type": MEDIA_TYPE_MOVIE,
+                    "title": title,
+                    "tmdb_id": movie_id,
+                    "poster_url": poster_url,
+                },
+            )
+            
         except OverseerrApiError as err:
             _LOGGER.error("Failed to request movie '%s': %s", title, err)
 
@@ -215,6 +416,38 @@ async def _async_setup_services(hass: HomeAssistant, entry: ConfigEntry) -> None
                 season_info,
                 tv_id,
             )
+            
+            # Get poster from cache if available
+            poster_url = None
+            result_key = f"result_{tv_id}"
+            cached_result = _get_cached_item(entry_data, result_key)
+            if cached_result and cached_result.get("poster_path"):
+                poster_url = f"https://image.tmdb.org/t/p/w500{cached_result['poster_path']}"
+            
+            # Store the request data
+            request_data = {
+                "title": title,
+                "tmdb_id": tv_id,
+                "media_type": MEDIA_TYPE_TV,
+                "status": STATUS_PENDING,
+                "poster_url": poster_url,
+                "timestamp": datetime.now().timestamp(),
+                "seasons": seasons or [],
+            }
+            entry_data["last_tv_request"] = request_data
+            
+            # Fire event
+            hass.bus.async_fire(
+                EVENT_MEDIA_REQUESTED,
+                {
+                    "media_type": MEDIA_TYPE_TV,
+                    "title": title,
+                    "tmdb_id": tv_id,
+                    "poster_url": poster_url,
+                    "seasons": seasons or [],
+                },
+            )
+            
         except OverseerrApiError as err:
             _LOGGER.error("Failed to request TV show '%s': %s", title, err)
 

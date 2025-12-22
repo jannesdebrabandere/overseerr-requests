@@ -1,0 +1,157 @@
+# Example Scripts for Overseerr Requests
+# Add these to your scripts.yaml file
+
+# Quick search and request movie workflow
+overseerr_quick_request_movie:
+  alias: "Overseerr: Quick Request Movie"
+  description: "Search and request the first movie result"
+  fields:
+    title:
+      description: "Movie title to search for"
+      example: "Inception"
+      required: true
+  sequence:
+    - service: text.set_value
+      target:
+        entity_id: text.overseerr_movie_request
+      data:
+        value: "{{ title }}"
+    - service: button.press
+      target:
+        entity_id: button.overseerr_search_movie
+    - delay:
+        seconds: 2
+    - service: button.press
+      target:
+        entity_id: button.overseerr_request_movie
+
+# Quick search and request TV show workflow
+overseerr_quick_request_tv:
+  alias: "Overseerr: Quick Request TV Show"
+  description: "Search and request the first TV show result (all seasons)"
+  fields:
+    title:
+      description: "TV show title to search for"
+      example: "Breaking Bad"
+      required: true
+  sequence:
+    - service: text.set_value
+      target:
+        entity_id: text.overseerr_tv_request
+      data:
+        value: "{{ title }}"
+    - service: button.press
+      target:
+        entity_id: button.overseerr_search_tv
+    - delay:
+        seconds: 2
+    - service: button.press
+      target:
+        entity_id: button.overseerr_request_tv_show
+
+# Request TV show with specific seasons
+overseerr_request_tv_seasons:
+  alias: "Overseerr: Request TV Show Seasons"
+  description: "Search and request specific seasons of a TV show"
+  fields:
+    title:
+      description: "TV show title to search for"
+      example: "Breaking Bad"
+      required: true
+    seasons:
+      description: "Comma-separated season numbers (e.g., '1,2,3')"
+      example: "1,2,3"
+      required: true
+  sequence:
+    - service: text.set_value
+      target:
+        entity_id: text.overseerr_tv_request
+      data:
+        value: "{{ title }}"
+    - service: button.press
+      target:
+        entity_id: button.overseerr_search_tv
+    - delay:
+        seconds: 2
+    - service: text.set_value
+      target:
+        entity_id: text.overseerr_tv_selected_seasons
+      data:
+        value: "{{ seasons }}"
+    - service: button.press
+      target:
+        entity_id: button.overseerr_request_tv_show
+
+# Search for movie only (no request)
+overseerr_search_movie_only:
+  alias: "Overseerr: Search Movie Only"
+  description: "Search for movie without requesting"
+  fields:
+    title:
+      description: "Movie title to search for"
+      example: "The Matrix"
+      required: true
+  sequence:
+    - service: text.set_value
+      target:
+        entity_id: text.overseerr_movie_request
+      data:
+        value: "{{ title }}"
+    - service: button.press
+      target:
+        entity_id: button.overseerr_search_movie
+
+# Search for TV show only (no request)
+overseerr_search_tv_only:
+  alias: "Overseerr: Search TV Only"
+  description: "Search for TV show without requesting"
+  fields:
+    title:
+      description: "TV show title to search for"
+      example: "Breaking Bad"
+      required: true
+  sequence:
+    - service: text.set_value
+      target:
+        entity_id: text.overseerr_tv_request
+      data:
+        value: "{{ title }}"
+    - service: button.press
+      target:
+        entity_id: button.overseerr_search_tv
+
+# Request specific item by TMDb ID
+overseerr_request_by_id:
+  alias: "Overseerr: Request by TMDb ID"
+  description: "Request a specific movie or TV show by TMDb ID"
+  fields:
+    tmdb_id:
+      description: "TMDb ID of the media"
+      example: "27205"
+      required: true
+    media_type:
+      description: "Type of media (movie or tv)"
+      example: "movie"
+      required: true
+      selector:
+        select:
+          options:
+            - movie
+            - tv
+  sequence:
+    - choose:
+        - conditions:
+            - condition: template
+              value_template: "{{ media_type == 'movie' }}"
+          sequence:
+            - service: overseerr_requests.request_movie
+              data:
+                result_id: "{{ tmdb_id }}"
+        - conditions:
+            - condition: template
+              value_template: "{{ media_type == 'tv' }}"
+          sequence:
+            - service: overseerr_requests.request_tv
+              data:
+                result_id: "{{ tmdb_id }}"
+

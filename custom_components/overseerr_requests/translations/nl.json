@@ -1,0 +1,86 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Overseerr configureren",
+        "description": "Stel de verbinding met je Overseerr server in.",
+        "data": {
+          "host": "Host",
+          "api_key": "API Sleutel",
+          "port": "Poort",
+          "use_ssl": "Gebruik SSL"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Kan geen verbinding maken",
+      "invalid_auth": "Ongeldige authenticatie",
+      "unknown": "Onverwachte fout"
+    },
+    "abort": {
+      "already_configured": "Overseerr is al geconfigureerd"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "overseerr_status": {
+        "name": "Status"
+      },
+      "overseerr_pending_requests": {
+        "name": "Openstaande verzoeken"
+      },
+      "overseerr_approved_requests": {
+        "name": "Goedgekeurde verzoeken"
+      },
+      "overseerr_available_requests": {
+        "name": "Beschikbare verzoeken"
+      },
+      "overseerr_last_search_result": {
+        "name": "Laatste zoekresultaat"
+      },
+      "overseerr_last_movie_request": {
+        "name": "Laatste filmverzoek"
+      },
+      "overseerr_last_tv_request": {
+        "name": "Laatste serieverzoek"
+      }
+    },
+    "button": {
+      "overseerr_search_movie": {
+        "name": "Zoek film"
+      },
+      "overseerr_search_tv": {
+        "name": "Zoek serie"
+      },
+      "overseerr_request_movie": {
+        "name": "Vraag film aan"
+      },
+      "overseerr_request_tv_show": {
+        "name": "Vraag serie aan"
+      },
+      "overseerr_clear_cache": {
+        "name": "Cache wissen"
+      }
+    },
+    "text": {
+      "overseerr_movie_request": {
+        "name": "Filmverzoek"
+      },
+      "overseerr_tv_request": {
+        "name": "Serieverzoek"
+      },
+      "overseerr_tv_selected_seasons": {
+        "name": "Geselecteerde seizoenen"
+      }
+    },
+    "event": {
+      "overseerr_media_requested": {
+        "name": "Media aangevraagd"
+      },
+      "overseerr_media_status_changed": {
+        "name": "Media status gewijzigd"
+      }
+    }
+  }
+}
+
