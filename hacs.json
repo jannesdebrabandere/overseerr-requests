@@ -1,10 +1,6 @@
 {
-  "name": "Overseerr Requests",
-  "content_in_root": false,
-  "filename": "overseerr_requests",
+  "name": "Seerr Request Card",
   "render_readme": true,
-  "domains": ["overseerr_requests"],
-  "homeassistant": "2024.1.0",
-  "iot_class": "Cloud Polling"
+  "filename": "seerr-request-card.js",
+  "homeassistant": "2026.8.0"
 }
-

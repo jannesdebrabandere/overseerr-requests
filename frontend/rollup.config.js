@@ -5,7 +5,7 @@ import typescript from '@rollup/plugin-typescript';
 export default {
   input: 'src/seerr-request-card.ts',
   output: {
-    file: '../dist/seerr-request-card.js',
+    file: '../seerr-request-card.js',
     format: 'es',
     sourcemap: false,
     banner: '/* Seerr Request Card */',
