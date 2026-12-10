@@ -147,8 +147,13 @@ export class SeerrRequestCard extends LitElement {
       this._applyEventUpdate();
     }
     if (changed.has('_picker') && this._picker) {
-      const picker = this.renderRoot.querySelector('[data-testid="season-picker"]');
-      picker?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      const reveal = this.renderRoot.querySelector('[data-testid="season-reveal"]');
+      const scroll = () => reveal?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      if (reveal && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        reveal.addEventListener('animationend', () => scroll(), { once: true });
+      } else {
+        scroll();
+      }
     }
   }
 
@@ -221,7 +226,9 @@ export class SeerrRequestCard extends LitElement {
                 ${label}
               </button>`}
         </div>
-        ${open ? this._renderPicker() : ''}
+        ${open
+          ? html`<div class="reveal" data-testid="season-reveal"><div class="reveal-clip">${this._renderPicker()}</div></div>`
+          : ''}
       </div>
     `;
   }
@@ -815,12 +822,50 @@ export class SeerrRequestCard extends LitElement {
       border: 1px solid var(--divider-color, #ccc);
     }
 
+    .reveal {
+      display: grid;
+      grid-template-rows: 0fr;
+      animation: season-slide 420ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .reveal-clip {
+      min-height: 0;
+      overflow: hidden;
+    }
+
     .picker {
       display: flex;
       flex-direction: column;
       gap: 8px;
+      margin-top: 8px;
       padding-top: 8px;
       border-top: 1px solid var(--divider-color, #ccc);
+      opacity: 0;
+      transform: translateY(-12px);
+      animation: season-rise 420ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes season-slide {
+      to {
+        grid-template-rows: 1fr;
+      }
+    }
+
+    @keyframes season-rise {
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .reveal,
+      .picker {
+        animation: none;
+        grid-template-rows: 1fr;
+        opacity: 1;
+        transform: none;
+      }
     }
 
     .manual {
