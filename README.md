@@ -2,6 +2,42 @@
 
 A custom Home Assistant integration that allows you to search for and request movies and TV shows through Overseerr using both services and voice commands.
 
+## Seerr Request Card
+
+`custom:seerr-request-card` is a separate Lovelace card. It uses the built-in Seerr integration (Home Assistant 2026.8 or newer) and a Seerr server. It does not use the Overseerr Requests component documented below.
+
+The integration is named Seerr. Its actions still use the `overseerr` domain: `overseerr.search_media`, `overseerr.request_media`, and `overseerr.get_requests`.
+
+The card searches as you type, requests a movie in one tap, and asks which seasons to request for a TV show. Under the results it shows the newest movie or series and that request’s status. Status changes that arrive on the Seerr media event update the strip while the dashboard is open.
+
+### Install the card
+
+1. Add the Seerr integration in Home Assistant: **Settings → Devices & services → Add integration → Seerr**.
+2. Copy `dist/seerr-request-card.js` to `config/www/seerr-request-card.js`.
+3. Add a dashboard resource. In **Settings → Dashboards → Resources** (or under `lovelace: resources:`):
+
+```yaml
+resources:
+  - url: /local/seerr-request-card.js
+    type: module
+```
+
+4. Add the card:
+
+```yaml
+type: custom:seerr-request-card
+config_entry_id: 01JXXXXXXXXXXXXXXXXXXXXXXX
+name: Request something
+```
+
+`config_entry_id` is the Seerr config entry. The visual editor lists your Seerr instances and selects the only one automatically. `name` is an optional heading.
+
+Build the file from `frontend/` with `npm install`, `npm run typecheck`, and `npm run build` if you change the card source. A static preview with a mock Seerr connection is at `frontend/preview/index.html`.
+
+The Lovelace examples under `custom_components/overseerr_requests/examples/` belong to the Overseerr Requests component, not this card.
+
+## Overseerr Requests component
+
 ## Features
 
 - 🔍 **Search** for movies and TV shows in Overseerr

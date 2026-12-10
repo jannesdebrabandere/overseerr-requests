@@ -6,11 +6,15 @@ __pycache__/
 .Python
 build/
 develop-eggs/
-dist/
+dist/*
+!dist/seerr-request-card.js
+
+# Node
+node_modules/
 downloads/
+lib/
 eggs/
 .eggs/
-lib/
 lib64/
 parts/
 sdist/

@@ -1,6 +1,6 @@
-# New Overseerr Requests Lovelace Cards
-# Using the custom overseerr_requests component
-# Copy these cards to your Lovelace dashboard
+# Overseerr Requests component cards.
+# These examples drive the custom overseerr_requests integration.
+# The Seerr Request Card in dist/seerr-request-card.js is separate and uses the built-in Seerr integration.
 
 # ============================================
 # CARD 1: Movie Request with Search and Download

@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Seerr Request Card preview</title>
+    <style>
+      body {
+        margin: 0;
+        font-family: system-ui, sans-serif;
+        background: #111;
+        color: #eee;
+      }
+      main {
+        display: grid;
+        grid-template-columns: minmax(320px, 480px) 1fr;
+        gap: 16px;
+        padding: 16px;
+      }
+      #log {
+        white-space: pre-wrap;
+        font-family: ui-monospace, monospace;
+        font-size: 12px;
+        background: #1c1c1c;
+        padding: 12px;
+        border-radius: 8px;
+        min-height: 240px;
+      }
+      button {
+        margin: 0 8px 8px 0;
+      }
+      seerr-request-card {
+        --card-background-color: #1e1e1e;
+        --primary-text-color: #f5f5f5;
+        --secondary-text-color: #bdbdbd;
+        --secondary-background-color: #2a2a2a;
+        --divider-color: #444;
+        --primary-color: #03a9f4;
+        --text-primary-color: #fff;
+        --error-color: #ef5350;
+        --success-color: #2e7d32;
+        --warning-color: #f9a825;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div id="mount"></div>
+      <section>
+        <button id="mark-available" type="button">Mark latest available</button>
+        <pre id="log" data-testid="log"></pre>
+      </section>
+    </main>
+    <script type="module">
+      import '../../dist/seerr-request-card.js';
+
+      const calls = [];
+      const logEl = document.querySelector('#log');
+      const write = (line) => {
+        calls.push(line);
+        logEl.textContent = calls.join('\n');
+      };
+
+      const office = {
+        id: 50,
+        status: 2,
+        created_at: '2026-12-01T12:00:00.000Z',
+        season_count: 2,
+        media: {
+          id: 2316,
+          name: 'The Office',
+          poster_path: '/office.jpg',
+          seasons: [
+            { season_number: 0, name: 'Specials', episode_count: 1 },
+            { season_number: 1, name: 'Season 1', episode_count: 6 },
+            { season_number: 2, name: 'Season 2', episode_count: 22 },
+            { season_number: 3, name: 'Season 3', episode_count: 25 },
+          ],
+          media_info: { status: 4, tmdb_id: 2316, media_type: 'tv' },
+        },
+      };
+      const dune = {
+        id: 77,
+        status: 1,
+        created_at: '2026-12-09T18:00:00.000Z',
+        season_count: null,
+        media: {
+          id: 438631,
+          title: 'Dune',
+          poster_path: '/dune.jpg',
+          media_info: { status: 2, tmdb_id: 438631, media_type: 'movie' },
+        },
+      };
+      let requests = [office, dune];
+
+      const searchResults = [
+        {
+          id: 348,
+          media_type: 'movie',
+          title: 'Alien',
+          release_date: '1979-05-25',
+          poster_path: '/alien.jpg',
+          media_info: { status: 5, tmdb_id: 348, media_type: 'movie' },
+        },
+        {
+          id: 27205,
+          media_type: 'movie',
+          title: 'Inception',
+          release_date: '2010-07-16',
+          poster_path: '/inception.jpg',
+          media_info: null,
+        },
+        {
+          id: 2316,
+          media_type: 'tv',
+          name: 'The Office',
+          first_air_date: '2005-03-24',
+          poster_path: '/office.jpg',
+          media_info: { status: 4, tmdb_id: 2316, media_type: 'tv' },
+        },
+        {
+          id: 999001,
+          media_type: 'tv',
+          name: 'Brand New Show',
+          first_air_date: '2026-01-01',
+          poster_path: null,
+          media_info: null,
+        },
+        {
+          id: 999002,
+          media_type: 'tv',
+          name: 'Later Show',
+          first_air_date: '2026-06-01',
+          poster_path: null,
+          media_info: null,
+        },
+        { id: 1, media_type: 'person', name: 'Not Media' },
+      ];
+
+      const eventState = {
+        entity_id: 'event.seerr_last_media_event',
+        state: 'pending',
+        last_changed: '2026-12-09T18:00:01.000Z',
+        attributes: {
+          subject: 'Dune',
+          entity_picture: 'https://image.tmdb.org/t/p/w185/dune.jpg',
+          media: { media_type: 'movie', tmdb_id: 438631, status: 'pending' },
+        },
+      };
+
+      const hass = {
+        states: { 'event.seerr_last_media_event': eventState },
+        connection: {
+          async sendMessagePromise(message) {
+            if (message.type === 'config_entries/get') {
+              return [{ entry_id: 'entry1', title: 'Seerr', domain: 'overseerr' }];
+            }
+            if (message.type === 'config/entity_registry/list') {
+              return [
+                {
+                  entity_id: 'event.seerr_last_media_event',
+                  unique_id: 'entry1-media',
+                  platform: 'overseerr',
+                },
+              ];
+            }
+            if (message.type !== 'call_service' || message.domain !== 'overseerr') {
+              throw new Error(`Unexpected message ${message.type}`);
+            }
+            const data = message.service_data;
+            write(`${message.service} ${JSON.stringify(data)}`);
+            if (message.service === 'search_media') {
+              if (data.query === 'error') {
+                throw new Error('Seerr search failed');
+              }
+              const query = String(data.query).toLowerCase();
+              const results = searchResults.filter((item) => {
+                const title = (item.title || item.name || '').toLowerCase();
+                return title.includes(query) || query === 'test';
+              });
+              const forTest = searchResults.filter((item) => item.media_type !== 'person' && item.id !== 999002);
+              return { response: { results: query === 'test' ? forTest : results } };
+            }
+            if (message.service === 'get_requests') {
+              return { response: { requests } };
+            }
+            if (message.service === 'request_media') {
+              if (!('seasons' in data)) {
+                write('request omitted seasons');
+              }
+              const known = searchResults.find((item) => item.id === data.media_id);
+              const created = {
+                id: requests.length + 100,
+                status: 1,
+                created_at: new Date().toISOString(),
+                season_count: Array.isArray(data.seasons) ? data.seasons.length : null,
+                media: {
+                  id: data.media_id,
+                  title: known?.title,
+                  name: known?.name,
+                  poster_path: known?.poster_path ?? null,
+                  media_info: { status: 2, tmdb_id: data.media_id, media_type: data.media_type },
+                },
+              };
+              requests = [created, ...requests];
+              return { response: { request: created } };
+            }
+            throw new Error(`Unknown service ${message.service}`);
+          },
+        },
+      };
+
+      const card = document.createElement('seerr-request-card');
+      card.setConfig({
+        type: 'custom:seerr-request-card',
+        name: 'Request something',
+        config_entry_id: 'entry1',
+      });
+      card.hass = hass;
+      document.querySelector('#mount').append(card);
+
+      document.querySelector('#mark-available').addEventListener('click', () => {
+        const current = hass.states['event.seerr_last_media_event'];
+        hass.states = {
+          ...hass.states,
+          'event.seerr_last_media_event': {
+            ...current,
+            state: 'available',
+            last_changed: new Date().toISOString(),
+            attributes: {
+              ...current.attributes,
+              media: { ...current.attributes.media, status: 'available' },
+            },
+          },
+        };
+        card.hass = hass;
+        write('event available');
+      });
+    </script>
+  </body>
+</html>

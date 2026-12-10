@@ -1,0 +1,747 @@
+import { LitElement, css, html, type PropertyValues, type TemplateResult } from 'lit';
+import { customElement, property, state } from 'lit/decorators.js';
+
+import { getRequests, requestMedia, searchMedia } from './api';
+import './editor';
+import {
+  blockedStatusLabel,
+  errorMessage,
+  lastRequestFromEvent,
+  opensSeasonPicker,
+  parseSeasonNumbers,
+  pickNewestRequest,
+  posterUrl,
+  seasonSummary,
+  seasonsForTitle,
+  statusLabel,
+  titleOf,
+  yearOf,
+} from './model';
+import type {
+  ConfigEntry,
+  EntityRegistryEntry,
+  HomeAssistant,
+  LastRequestView,
+  SearchItem,
+  SeasonInfo,
+  SeerrRequest,
+  SeerrRequestCardConfig,
+} from './types';
+
+const SEARCH_DEBOUNCE_MS = 300;
+
+window.customCards = window.customCards || [];
+window.customCards.push({
+  type: 'seerr-request-card',
+  name: 'Seerr Request Card',
+  description: 'Search Seerr and request movies or specific TV seasons.',
+  preview: true,
+});
+
+@customElement('seerr-request-card')
+export class SeerrRequestCard extends LitElement {
+  public static async getConfigElement(): Promise<HTMLElement> {
+    return document.createElement('seerr-request-card-editor');
+  }
+
+  public static async getStubConfig(hass: HomeAssistant): Promise<SeerrRequestCardConfig> {
+    try {
+      const entries = await hass.connection.sendMessagePromise<ConfigEntry[]>({
+        type: 'config_entries/get',
+        domain: 'overseerr',
+      });
+      return {
+        type: 'custom:seerr-request-card',
+        config_entry_id: entries.length === 1 ? entries[0].entry_id : '',
+      };
+    } catch {
+      return { type: 'custom:seerr-request-card', config_entry_id: '' };
+    }
+  }
+
+  public getCardSize(): number {
+    return 4 + this._results.length;
+  }
+
+  // Home Assistant reassigns this same object on every state change.
+  @property({ attribute: false, hasChanged: () => true }) public hass!: HomeAssistant;
+
+  @state() private config!: SeerrRequestCardConfig;
+
+  @state() private _query = '';
+
+  @state() private _results: SearchItem[] = [];
+
+  @state() private _loading = false;
+
+  @state() private _error: string | null = null;
+
+  @state() private _latestError: string | null = null;
+
+  @state() private _requestingId: number | null = null;
+
+  @state() private _requestedIds = new Set<number>();
+
+  @state() private _requests: SeerrRequest[] = [];
+
+  @state() private _lastRequest: LastRequestView | null = null;
+
+  @state() private _picker: SearchItem | null = null;
+
+  @state() private _knownSeasons: SeasonInfo[] = [];
+
+  @state() private _selectedSeasons = new Set<number>();
+
+  @state() private _allSeasons = true;
+
+  @state() private _seasonText = '';
+
+  @state() private _pickerError: string | null = null;
+
+  private _searchTimer?: ReturnType<typeof setTimeout>;
+
+  private _searchToken = 0;
+
+  private _loadedEntry: string | null = null;
+
+  private _eventEntityId: string | null = null;
+
+  private _eventBaseline: string | null = null;
+
+  public setConfig(config: SeerrRequestCardConfig): void {
+    if (!config) {
+      throw new Error('Seerr Request Card configuration is missing');
+    }
+    this.config = {
+      ...config,
+      type: 'custom:seerr-request-card',
+      config_entry_id: config.config_entry_id ?? '',
+    };
+  }
+
+  public disconnectedCallback(): void {
+    super.disconnectedCallback();
+    if (this._searchTimer) {
+      clearTimeout(this._searchTimer);
+    }
+  }
+
+  protected updated(changed: PropertyValues): void {
+    const entryId = this.config?.config_entry_id;
+    if (this.hass && entryId && (changed.has('hass') || changed.has('config')) && this._loadedEntry !== entryId) {
+      this._loadedEntry = entryId;
+      this._eventBaseline = null;
+      this._eventEntityId = null;
+      void this._loadLatest();
+      void this._resolveEventEntity();
+    }
+    if (changed.has('hass')) {
+      this._applyEventUpdate();
+    }
+  }
+
+  protected render(): TemplateResult {
+    if (!this.config) {
+      return html``;
+    }
+    if (!this.config.config_entry_id) {
+      return html`<ha-card><div class="card">Select a Seerr instance in the card editor.</div></ha-card>`;
+    }
+
+    const searched = this._query.trim().length > 0;
+    return html`
+      <ha-card>
+        <div class="card">
+          ${this.config.name ? html`<h2 class="title">${this.config.name}</h2>` : ''}
+          <input
+            class="search"
+            data-testid="search"
+            type="search"
+            placeholder="Search Seerr"
+            @input=${this._onSearchInput}
+          />
+          ${this._loading ? html`<p class="hint" data-testid="loading">Searching…</p>` : ''}
+          ${this._error ? html`<p class="error" data-testid="error">${this._error}</p>` : ''}
+          ${searched && !this._loading && !this._error && this._results.length === 0
+            ? html`<p class="hint" data-testid="no-results">No results for “${this._query}”.</p>`
+            : ''}
+          <div class="results">${this._results.map((item) => this._renderResult(item))}</div>
+          ${this._picker ? this._renderPicker() : ''}
+          ${this._renderLastRequest()}
+        </div>
+      </ha-card>
+    `;
+  }
+
+  private _renderResult(item: SearchItem): TemplateResult {
+    const blocked = blockedStatusLabel(item);
+    const requested = this._requestedIds.has(item.id);
+    const busy = this._requestingId === item.id;
+    const year = yearOf(item);
+    const meta = [item.media_type === 'movie' ? 'Movie' : 'TV show', year].filter(Boolean).join(' · ');
+    let label = 'Request';
+    if (requested) {
+      label = 'Requested';
+    } else if (busy) {
+      label = 'Requesting…';
+    } else if (blocked) {
+      label = blocked;
+    }
+    const disabled = busy || requested || blocked !== null;
+    const picture = posterUrl(item.poster_path);
+
+    return html`
+      <div class="result" data-testid="result" data-id=${item.id}>
+        <div class="poster">${picture ? html`<img src=${picture} alt="" />` : html`<span>${item.media_type === 'movie' ? 'Film' : 'TV'}</span>`}</div>
+        <div class="info">
+          <div class="result-title">${titleOf(item)}</div>
+          <div class="meta">${meta}</div>
+        </div>
+        <button
+          type="button"
+          data-testid="request"
+          ?disabled=${disabled}
+          @click=${() => void this._onRequest(item)}
+        >
+          ${label}
+        </button>
+      </div>
+    `;
+  }
+
+  private _renderPicker(): TemplateResult {
+    const item = this._picker;
+    if (!item) {
+      return html``;
+    }
+    const known = this._knownSeasons.length > 0;
+    return html`
+      <section class="picker" data-testid="season-picker">
+        <h3>Seasons for ${titleOf(item)}</h3>
+        ${known
+          ? html`
+              <label class="check">
+                <input
+                  type="checkbox"
+                  data-testid="select-all"
+                  .checked=${this._selectedSeasons.size === this._knownSeasons.length}
+                  @change=${this._toggleAll}
+                />
+                Select all
+              </label>
+              <div class="season-grid">
+                ${this._knownSeasons.map(
+                  (season) => html`
+                    <label class="check">
+                      <input
+                        type="checkbox"
+                        data-testid="season"
+                        data-season=${season.season_number}
+                        .checked=${this._selectedSeasons.has(season.season_number)}
+                        @change=${(event: Event) =>
+                          this._toggleSeason(season.season_number, (event.target as HTMLInputElement).checked)}
+                      />
+                      Season ${season.season_number}
+                      ${season.episode_count ? html`<span class="meta">${season.episode_count} episodes</span>` : ''}
+                    </label>
+                  `,
+                )}
+              </div>
+            `
+          : html`
+              <label class="check">
+                <input
+                  type="checkbox"
+                  data-testid="all-seasons"
+                  .checked=${this._allSeasons}
+                  @change=${(event: Event) => {
+                    this._allSeasons = (event.target as HTMLInputElement).checked;
+                  }}
+                />
+                All seasons
+              </label>
+              <label class="manual">
+                Season numbers
+                <input
+                  data-testid="season-numbers"
+                  placeholder="1, 2, 4"
+                  .value=${this._seasonText}
+                  @input=${(event: Event) => {
+                    this._seasonText = (event.target as HTMLInputElement).value;
+                  }}
+                />
+              </label>
+              <p class="hint">Leave the numbers empty to request every season.</p>
+            `}
+        ${this._pickerError ? html`<p class="error">${this._pickerError}</p>` : ''}
+        <div class="picker-actions">
+          <button type="button" data-testid="cancel-seasons" @click=${this._closePicker}>Cancel</button>
+          <button
+            type="button"
+            data-testid="confirm-seasons"
+            ?disabled=${this._requestingId === item.id}
+            @click=${() => void this._confirmSeasons()}
+          >
+            Request
+          </button>
+        </div>
+      </section>
+    `;
+  }
+
+  private _renderLastRequest(): TemplateResult {
+    const request = this._lastRequest;
+    if (!request) {
+      return html`<section class="latest empty" data-testid="last-request">${this._latestError ?? 'No requests yet.'}</section>`;
+    }
+    const seasons = seasonSummary(request);
+    return html`
+      <section class="latest" data-testid="last-request">
+        <div class="poster small">
+          ${request.posterUrl ? html`<img src=${request.posterUrl} alt="" />` : html`<span>${request.mediaType === 'movie' ? 'Film' : 'TV'}</span>`}
+        </div>
+        <div class="info">
+          <div class="eyebrow">Last request</div>
+          <div class="result-title">${request.title}</div>
+          <div class="meta">${request.mediaType === 'movie' ? 'Movie' : 'TV show'}${seasons ? ` · ${seasons}` : ''}</div>
+          <span class="status status-${request.status}" data-testid="last-status">${statusLabel(request.status)}</span>
+        </div>
+      </section>
+    `;
+  }
+
+  private _onSearchInput(event: Event): void {
+    this._query = (event.target as HTMLInputElement).value;
+    if (this._searchTimer) {
+      clearTimeout(this._searchTimer);
+    }
+    this._searchTimer = setTimeout(() => void this._search(), SEARCH_DEBOUNCE_MS);
+  }
+
+  private async _search(): Promise<void> {
+    const query = this._query.trim();
+    const token = ++this._searchToken;
+    if (!query) {
+      this._results = [];
+      this._error = null;
+      this._loading = false;
+      return;
+    }
+    this._loading = true;
+    this._error = null;
+    try {
+      const results = await searchMedia(this.hass, this.config.config_entry_id, query);
+      if (token !== this._searchToken) {
+        return;
+      }
+      this._results = results;
+    } catch (err) {
+      if (token !== this._searchToken) {
+        return;
+      }
+      this._results = [];
+      this._error = errorMessage(err);
+    } finally {
+      if (token === this._searchToken) {
+        this._loading = false;
+      }
+    }
+  }
+
+  private async _loadLatest(): Promise<void> {
+    const entryId = this.config.config_entry_id;
+    try {
+      const requests = await getRequests(this.hass, entryId);
+      if (this.config.config_entry_id !== entryId) {
+        return;
+      }
+      this._requests = requests;
+      this._latestError = null;
+      const newest = pickNewestRequest(requests);
+      if (!newest) {
+        return;
+      }
+      const previous = this._lastRequest;
+      if (
+        previous?.createdAt &&
+        newest.createdAt &&
+        newest.createdAt < previous.createdAt &&
+        previous.tmdbId !== newest.tmdbId
+      ) {
+        return;
+      }
+      const keepSeasons = previous?.tmdbId === newest.tmdbId ? previous.seasons : null;
+      this._lastRequest = { ...newest, seasons: keepSeasons };
+    } catch (err) {
+      this._latestError = errorMessage(err);
+    }
+  }
+
+  private async _resolveEventEntity(): Promise<void> {
+    const entryId = this.config.config_entry_id;
+    try {
+      const entries = await this.hass.connection.sendMessagePromise<EntityRegistryEntry[]>({
+        type: 'config/entity_registry/list',
+      });
+      if (this.config.config_entry_id !== entryId) {
+        return;
+      }
+      const match = entries.find((entry) => entry.platform === 'overseerr' && entry.unique_id === `${entryId}-media`);
+      this._eventEntityId = match?.entity_id ?? null;
+      this._eventBaseline = null;
+      this._applyEventUpdate();
+    } catch {
+      this._eventEntityId = null;
+    }
+  }
+
+  private _applyEventUpdate(): void {
+    if (!this._eventEntityId || !this.hass) {
+      return;
+    }
+    const state = this.hass.states[this._eventEntityId];
+    if (!state) {
+      return;
+    }
+    const stamp = `${state.last_changed ?? ''}|${state.state}`;
+    if (this._eventBaseline === null) {
+      this._eventBaseline = stamp;
+      return;
+    }
+    if (stamp === this._eventBaseline) {
+      return;
+    }
+    this._eventBaseline = stamp;
+    const incoming = lastRequestFromEvent(state);
+    if (!incoming) {
+      return;
+    }
+    if (this._lastRequest && this._lastRequest.tmdbId !== null && this._lastRequest.tmdbId === incoming.tmdbId) {
+      this._lastRequest = {
+        ...this._lastRequest,
+        title: incoming.title || this._lastRequest.title,
+        posterUrl: incoming.posterUrl ?? this._lastRequest.posterUrl,
+        status: incoming.status,
+      };
+    } else {
+      this._lastRequest = incoming;
+    }
+  }
+
+  private async _onRequest(item: SearchItem): Promise<void> {
+    if (opensSeasonPicker(item)) {
+      const seasons = seasonsForTitle(this._requests, item.id);
+      this._picker = item;
+      this._knownSeasons = seasons;
+      this._selectedSeasons = new Set(seasons.map((season) => season.season_number));
+      this._allSeasons = true;
+      this._seasonText = '';
+      this._pickerError = null;
+      return;
+    }
+    await this._submit(item);
+  }
+
+  private _toggleAll(event: Event): void {
+    const checked = (event.target as HTMLInputElement).checked;
+    this._selectedSeasons = checked ? new Set(this._knownSeasons.map((season) => season.season_number)) : new Set();
+  }
+
+  private _toggleSeason(season: number, checked: boolean): void {
+    const next = new Set(this._selectedSeasons);
+    if (checked) {
+      next.add(season);
+    } else {
+      next.delete(season);
+    }
+    this._selectedSeasons = next;
+  }
+
+  private _closePicker(): void {
+    this._picker = null;
+    this._pickerError = null;
+  }
+
+  private async _confirmSeasons(): Promise<void> {
+    const item = this._picker;
+    if (!item) {
+      return;
+    }
+    if (this._knownSeasons.length > 0) {
+      const seasons = [...this._selectedSeasons].sort((a, b) => a - b);
+      if (seasons.length === 0) {
+        this._pickerError = 'Select at least one season.';
+        return;
+      }
+      await this._submit(item, seasons);
+      return;
+    }
+
+    const typed = parseSeasonNumbers(this._seasonText);
+    if (typed === null) {
+      this._pickerError = 'Enter season numbers separated by commas.';
+      return;
+    }
+    if (typed.length > 0) {
+      await this._submit(item, typed);
+      return;
+    }
+    if (!this._allSeasons) {
+      this._pickerError = 'Select at least one season.';
+      return;
+    }
+    await this._submit(item);
+  }
+
+  private async _submit(item: SearchItem, seasons?: number[]): Promise<void> {
+    this._requestingId = item.id;
+    this._pickerError = null;
+    try {
+      await requestMedia(this.hass, this.config.config_entry_id, item.media_type, item.id, seasons);
+      this._requestedIds = new Set(this._requestedIds).add(item.id);
+      this._lastRequest = {
+        title: titleOf(item),
+        mediaType: item.media_type,
+        posterUrl: posterUrl(item.poster_path),
+        status: 'pending',
+        seasonCount: seasons && seasons.length > 0 ? seasons.length : null,
+        seasons: item.media_type === 'tv' ? (seasons ?? []) : null,
+        tmdbId: item.id,
+        createdAt: new Date().toISOString(),
+      };
+      this._picker = null;
+      this._notify(`Requested ${titleOf(item)} in Seerr`);
+      await this._loadLatest();
+    } catch (err) {
+      const message = errorMessage(err);
+      if (this._picker) {
+        this._pickerError = message;
+      } else {
+        this._error = message;
+      }
+      this._notify(`Could not request ${titleOf(item)}: ${message}`);
+    } finally {
+      this._requestingId = null;
+    }
+  }
+
+  private _notify(message: string): void {
+    this.dispatchEvent(
+      new CustomEvent('hass-notification', {
+        detail: { message },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  }
+
+  static styles = css`
+    :host {
+      display: block;
+    }
+
+    ha-card {
+      display: block;
+      background: var(--card-background-color, #fff);
+      color: var(--primary-text-color, #111);
+      border-radius: var(--ha-card-border-radius, 12px);
+      overflow: hidden;
+    }
+
+    .card {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 16px;
+    }
+
+    .title {
+      margin: 0;
+      font-size: 18px;
+    }
+
+    .search,
+    .manual input {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--divider-color, #ccc);
+      background: var(--card-background-color, #fff);
+      color: inherit;
+      font: inherit;
+    }
+
+    .hint,
+    .error {
+      margin: 0;
+      font-size: 13px;
+    }
+
+    .hint {
+      color: var(--secondary-text-color, #666);
+    }
+
+    .error {
+      color: var(--error-color, #b00020);
+    }
+
+    .results {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .result,
+    .latest {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 8px;
+      border-radius: 8px;
+      background: var(--secondary-background-color, #f4f4f4);
+    }
+
+    .latest.empty {
+      color: var(--secondary-text-color, #666);
+      font-size: 14px;
+    }
+
+    .poster {
+      width: 48px;
+      height: 72px;
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      border-radius: 4px;
+      background: var(--divider-color, #ddd);
+      font-size: 11px;
+    }
+
+    .poster.small {
+      width: 40px;
+      height: 60px;
+    }
+
+    .poster img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .result-title,
+    .eyebrow {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .result-title {
+      font-weight: 600;
+    }
+
+    .eyebrow {
+      font-size: 11px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--secondary-text-color, #666);
+    }
+
+    .meta {
+      font-size: 12px;
+      color: var(--secondary-text-color, #666);
+    }
+
+    button {
+      flex: 0 0 auto;
+      border: none;
+      border-radius: 16px;
+      padding: 6px 12px;
+      background: var(--primary-color, #03a9f4);
+      color: var(--text-primary-color, #fff);
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      opacity: 0.6;
+      cursor: default;
+    }
+
+    .picker {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 12px;
+      border-radius: 8px;
+      background: var(--secondary-background-color, #f4f4f4);
+    }
+
+    .picker h3 {
+      margin: 0;
+      font-size: 15px;
+    }
+
+    .check,
+    .manual {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+    }
+
+    .manual {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .season-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+      gap: 8px;
+    }
+
+    .picker-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .status {
+      display: inline-block;
+      margin-top: 4px;
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: 600;
+      background: var(--divider-color, #ddd);
+    }
+
+    .status-available {
+      background: var(--success-color, #2e7d32);
+      color: #fff;
+    }
+
+    .status-pending,
+    .status-approved,
+    .status-processing {
+      background: var(--warning-color, #f9a825);
+      color: var(--text-primary-color, #111);
+    }
+
+    .status-declined,
+    .status-failed {
+      background: var(--error-color, #b00020);
+      color: #fff;
+    }
+  `;
+}

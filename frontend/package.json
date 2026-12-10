@@ -1,0 +1,20 @@
+{
+  "name": "seerr-request-card",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Lovelace card that searches and requests media through the Home Assistant Seerr integration.",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "rollup -c"
+  },
+  "devDependencies": {
+    "@rollup/plugin-node-resolve": "^15.3.0",
+    "@rollup/plugin-terser": "^0.4.4",
+    "@rollup/plugin-typescript": "^12.1.2",
+    "lit": "^3.2.1",
+    "rollup": "^4.28.1",
+    "tslib": "^2.8.1",
+    "typescript": "^5.7.2"
+  }
+}
