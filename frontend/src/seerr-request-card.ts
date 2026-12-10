@@ -138,6 +138,10 @@ export class SeerrRequestCard extends LitElement {
     if (changed.has('hass')) {
       this._applyEventUpdate();
     }
+    if (changed.has('_picker') && this._picker) {
+      const picker = this.renderRoot.querySelector('[data-testid="season-picker"]');
+      picker?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
   }
 
   protected render(): TemplateResult {
@@ -166,7 +170,6 @@ export class SeerrRequestCard extends LitElement {
             ? html`<p class="hint" data-testid="no-results">No results for “${this._query}”.</p>`
             : ''}
           <div class="results">${this._results.map((item) => this._renderResult(item))}</div>
-          ${this._picker ? this._renderPicker() : ''}
           ${this._renderLastRequest()}
         </div>
       </ha-card>
@@ -189,22 +192,28 @@ export class SeerrRequestCard extends LitElement {
     }
     const disabled = busy || requested || blocked !== null;
     const picture = posterUrl(item.poster_path);
+    const open = this._picker?.id === item.id && this._picker.media_type === item.media_type;
 
     return html`
-      <div class="result" data-testid="result" data-id=${item.id}>
-        <div class="poster">${picture ? html`<img src=${picture} alt="" />` : html`<span>${item.media_type === 'movie' ? 'Film' : 'TV'}</span>`}</div>
-        <div class="info">
-          <div class="result-title">${titleOf(item)}</div>
-          <div class="meta">${meta}</div>
+      <div class="result ${open ? 'open' : ''}" data-testid="result" data-id=${item.id}>
+        <div class="result-main">
+          <div class="poster">${picture ? html`<img src=${picture} alt="" />` : html`<span>${item.media_type === 'movie' ? 'Film' : 'TV'}</span>`}</div>
+          <div class="info">
+            <div class="result-title">${titleOf(item)}</div>
+            <div class="meta">${meta}</div>
+          </div>
+          ${open
+            ? ''
+            : html`<button
+                type="button"
+                data-testid="request"
+                ?disabled=${disabled}
+                @click=${() => void this._onRequest(item)}
+              >
+                ${label}
+              </button>`}
         </div>
-        <button
-          type="button"
-          data-testid="request"
-          ?disabled=${disabled}
-          @click=${() => void this._onRequest(item)}
-        >
-          ${label}
-        </button>
+        ${open ? this._renderPicker() : ''}
       </div>
     `;
   }
@@ -217,7 +226,7 @@ export class SeerrRequestCard extends LitElement {
     const known = this._knownSeasons.length > 0;
     return html`
       <section class="picker" data-testid="season-picker">
-        <h3>Seasons for ${titleOf(item)}</h3>
+        <div class="eyebrow">Seasons</div>
         ${known
           ? html`
               <label class="check">
@@ -275,7 +284,7 @@ export class SeerrRequestCard extends LitElement {
             `}
         ${this._pickerError ? html`<p class="error">${this._pickerError}</p>` : ''}
         <div class="picker-actions">
-          <button type="button" data-testid="cancel-seasons" @click=${this._closePicker}>Cancel</button>
+          <button type="button" class="ghost" data-testid="cancel-seasons" @click=${this._closePicker}>Cancel</button>
           <button
             type="button"
             data-testid="confirm-seasons"
@@ -325,6 +334,7 @@ export class SeerrRequestCard extends LitElement {
       this._results = [];
       this._error = null;
       this._loading = false;
+      this._closePicker();
       return;
     }
     this._loading = true;
@@ -335,12 +345,14 @@ export class SeerrRequestCard extends LitElement {
         return;
       }
       this._results = results;
+      this._closePickerUnlessListed(results);
     } catch (err) {
       if (token !== this._searchToken) {
         return;
       }
       this._results = [];
       this._error = errorMessage(err);
+      this._closePicker();
     } finally {
       if (token === this._searchToken) {
         this._loading = false;
@@ -460,6 +472,17 @@ export class SeerrRequestCard extends LitElement {
   private _closePicker(): void {
     this._picker = null;
     this._pickerError = null;
+  }
+
+  private _closePickerUnlessListed(results: SearchItem[]): void {
+    const picker = this._picker;
+    if (!picker) {
+      return;
+    }
+    const stillListed = results.some((item) => item.id === picker.id && item.media_type === picker.media_type);
+    if (!stillListed) {
+      this._closePicker();
+    }
   }
 
   private async _confirmSeasons(): Promise<void> {
@@ -595,11 +618,26 @@ export class SeerrRequestCard extends LitElement {
     .result,
     .latest {
       display: flex;
-      align-items: center;
       gap: 12px;
       padding: 8px;
       border-radius: 8px;
       background: var(--secondary-background-color, #f4f4f4);
+    }
+
+    .result {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .latest {
+      align-items: center;
+    }
+
+    .result-main {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
     }
 
     .latest.empty {
@@ -677,18 +715,18 @@ export class SeerrRequestCard extends LitElement {
       cursor: default;
     }
 
+    button.ghost {
+      background: transparent;
+      color: var(--primary-text-color, #111);
+      border: 1px solid var(--divider-color, #ccc);
+    }
+
     .picker {
       display: flex;
       flex-direction: column;
       gap: 8px;
-      padding: 12px;
-      border-radius: 8px;
-      background: var(--secondary-background-color, #f4f4f4);
-    }
-
-    .picker h3 {
-      margin: 0;
-      font-size: 15px;
+      padding-top: 8px;
+      border-top: 1px solid var(--divider-color, #ccc);
     }
 
     .check,
