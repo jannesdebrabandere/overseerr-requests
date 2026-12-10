@@ -160,6 +160,22 @@ export function pickNewestRequest(requests: SeerrRequest[]): LastRequestView | n
   return views[0].view;
 }
 
+/** Rows of season numbers for the connected buttons. All sits on the last row. */
+export function seasonButtonRows(seasonNumbers: number[]): number[][] {
+  if (seasonNumbers.length === 0) {
+    return [];
+  }
+  const maxPerRow = 7;
+  const preferredRows = seasonNumbers.length <= maxPerRow ? 1 : seasonNumbers.length <= maxPerRow * 2 ? 2 : 3;
+  const rowCount = Math.max(preferredRows, Math.ceil(seasonNumbers.length / maxPerRow));
+  const size = Math.ceil(seasonNumbers.length / rowCount);
+  const rows: number[][] = [];
+  for (let index = 0; index < seasonNumbers.length; index += size) {
+    rows.push(seasonNumbers.slice(index, index + size));
+  }
+  return rows;
+}
+
 export function seasonsForTitle(requests: SeerrRequest[], tmdbId: number): SeasonInfo[] {
   for (const request of requests) {
     const media = request.media;

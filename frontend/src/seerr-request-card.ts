@@ -11,6 +11,7 @@ import {
   parseSeasonNumbers,
   pickNewestRequest,
   posterUrl,
+  seasonButtonRows,
   seasonSummary,
   seasonsForTitle,
   statusLabel,
@@ -227,61 +228,7 @@ export class SeerrRequestCard extends LitElement {
     return html`
       <section class="picker" data-testid="season-picker">
         <div class="eyebrow">Seasons</div>
-        ${known
-          ? html`
-              <label class="check">
-                <input
-                  type="checkbox"
-                  data-testid="select-all"
-                  .checked=${this._selectedSeasons.size === this._knownSeasons.length}
-                  @change=${this._toggleAll}
-                />
-                Select all
-              </label>
-              <div class="season-grid">
-                ${this._knownSeasons.map(
-                  (season) => html`
-                    <label class="check">
-                      <input
-                        type="checkbox"
-                        data-testid="season"
-                        data-season=${season.season_number}
-                        .checked=${this._selectedSeasons.has(season.season_number)}
-                        @change=${(event: Event) =>
-                          this._toggleSeason(season.season_number, (event.target as HTMLInputElement).checked)}
-                      />
-                      Season ${season.season_number}
-                      ${season.episode_count ? html`<span class="meta">${season.episode_count} episodes</span>` : ''}
-                    </label>
-                  `,
-                )}
-              </div>
-            `
-          : html`
-              <label class="check">
-                <input
-                  type="checkbox"
-                  data-testid="all-seasons"
-                  .checked=${this._allSeasons}
-                  @change=${(event: Event) => {
-                    this._allSeasons = (event.target as HTMLInputElement).checked;
-                  }}
-                />
-                All seasons
-              </label>
-              <label class="manual">
-                Season numbers
-                <input
-                  data-testid="season-numbers"
-                  placeholder="1, 2, 4"
-                  .value=${this._seasonText}
-                  @input=${(event: Event) => {
-                    this._seasonText = (event.target as HTMLInputElement).value;
-                  }}
-                />
-              </label>
-              <p class="hint">Leave the numbers empty to request every season.</p>
-            `}
+        ${known ? this._renderSeasonButtons() : this._renderUnknownSeasons()}
         ${this._pickerError ? html`<p class="error">${this._pickerError}</p>` : ''}
         <div class="picker-actions">
           <button type="button" class="ghost" data-testid="cancel-seasons" @click=${this._closePicker}>Cancel</button>
@@ -295,6 +242,82 @@ export class SeerrRequestCard extends LitElement {
           </button>
         </div>
       </section>
+    `;
+  }
+
+  private _renderSeasonButtons(): TemplateResult {
+    const numbers = this._knownSeasons.map((season) => season.season_number);
+    const rows = seasonButtonRows(numbers);
+    const allOn = numbers.every((season) => this._selectedSeasons.has(season));
+    return html`
+      <div class="season-rows" data-testid="season-buttons">
+        ${rows.map(
+          (row, index) => html`
+            <div class="season-row" role="group">
+              ${row.map(
+                (season) => html`
+                  <button
+                    type="button"
+                    class="seg"
+                    data-testid="season"
+                    data-season=${season}
+                    aria-pressed=${this._selectedSeasons.has(season) ? 'true' : 'false'}
+                    @click=${() => this._pressSeason(season)}
+                  >
+                    ${season}
+                  </button>
+                `,
+              )}
+              ${index === rows.length - 1
+                ? html`
+                    <button
+                      type="button"
+                      class="seg"
+                      data-testid="select-all"
+                      aria-pressed=${allOn ? 'true' : 'false'}
+                      @click=${this._pressAll}
+                    >
+                      All
+                    </button>
+                  `
+                : ''}
+            </div>
+          `,
+        )}
+      </div>
+    `;
+  }
+
+  private _renderUnknownSeasons(): TemplateResult {
+    return html`
+      <div class="season-rows">
+        <div class="season-row compact" role="group">
+          <button
+            type="button"
+            class="seg"
+            data-testid="all-seasons"
+            aria-pressed=${this._allSeasons ? 'true' : 'false'}
+            @click=${this._pressUnknownAll}
+          >
+            All
+          </button>
+        </div>
+      </div>
+      <label class="manual">
+        Season numbers
+        <input
+          data-testid="season-numbers"
+          placeholder="1, 2, 4"
+          .value=${this._seasonText}
+          @input=${(event: Event) => {
+            this._seasonText = (event.target as HTMLInputElement).value;
+            if (this._seasonText.trim()) {
+              this._allSeasons = false;
+            }
+          }}
+        />
+      </label>
+      <p class="hint">Type season numbers, or leave them empty with All selected.</p>
     `;
   }
 
@@ -454,17 +477,23 @@ export class SeerrRequestCard extends LitElement {
     await this._submit(item);
   }
 
-  private _toggleAll(event: Event): void {
-    const checked = (event.target as HTMLInputElement).checked;
-    this._selectedSeasons = checked ? new Set(this._knownSeasons.map((season) => season.season_number)) : new Set();
+  private _pressAll(): void {
+    this._selectedSeasons = new Set(this._knownSeasons.map((season) => season.season_number));
   }
 
-  private _toggleSeason(season: number, checked: boolean): void {
+  private _pressUnknownAll(): void {
+    this._allSeasons = !this._allSeasons;
+    if (this._allSeasons) {
+      this._seasonText = '';
+    }
+  }
+
+  private _pressSeason(season: number): void {
     const next = new Set(this._selectedSeasons);
-    if (checked) {
-      next.add(season);
-    } else {
+    if (next.has(season)) {
       next.delete(season);
+    } else {
+      next.add(season);
     }
     this._selectedSeasons = next;
   }
@@ -729,23 +758,61 @@ export class SeerrRequestCard extends LitElement {
       border-top: 1px solid var(--divider-color, #ccc);
     }
 
-    .check,
     .manual {
       display: flex;
-      align-items: center;
+      flex-direction: column;
+      align-items: stretch;
       gap: 8px;
       font-size: 14px;
     }
 
-    .manual {
+    .season-rows {
+      display: flex;
       flex-direction: column;
-      align-items: stretch;
+      gap: 6px;
     }
 
-    .season-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-      gap: 8px;
+    .season-row {
+      display: flex;
+    }
+
+    button.seg {
+      flex: 1 1 0;
+      min-width: 0;
+      margin-left: -1px;
+      border-radius: 0;
+      border: 1px solid var(--divider-color, #888);
+      padding: 8px 0;
+      background: transparent;
+      color: var(--primary-text-color, #111);
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .season-row button.seg:first-child {
+      margin-left: 0;
+      border-radius: 16px 0 0 16px;
+    }
+
+    .season-row button.seg:last-child {
+      border-radius: 0 16px 16px 0;
+    }
+
+    .season-row button.seg:first-child:last-child {
+      border-radius: 16px;
+    }
+
+    button.seg[aria-pressed='true'] {
+      z-index: 1;
+      background: var(--primary-color, #03a9f4);
+      border-color: var(--primary-color, #03a9f4);
+      color: var(--text-primary-color, #fff);
+    }
+
+    .season-row.compact button.seg {
+      flex: 0 0 auto;
+      min-width: 4.5rem;
+      padding: 8px 16px;
     }
 
     .picker-actions {

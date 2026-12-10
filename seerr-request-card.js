@@ -15,12 +15,12 @@ const e=globalThis,s=e.ShadowRoot&&(void 0===e.ShadyCSS||e.ShadyCSS.nativeShadow
  * Copyright 2017 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
  */
-const S=globalThis,w=t=>t,x=S.trustedTypes,E=x?x.createPolicy("lit-html",{createHTML:t=>t}):void 0,k="$lit$",q=`lit$${Math.random().toFixed(9).slice(2)}$`,C="?"+q,P=`<${C}>`,R=document,T=()=>R.createComment(""),U=t=>null===t||"object"!=typeof t&&"function"!=typeof t,O=Array.isArray,I="[ \t\n\f\r]",M=/<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g,N=/-->/g,H=/>/g,z=RegExp(`>|${I}(?:([^\\s"'>=/]+)(${I}*=${I}*(?:[^ \t\n\f\r"'\`<>=]|("|')|))|$)`,"g"),j=/'/g,L=/"/g,B=/^(?:script|style|textarea|title)$/i,D=(t=>(e,...s)=>({_$litType$:t,strings:e,values:s}))(1),V=Symbol.for("lit-noChange"),W=Symbol.for("lit-nothing"),F=new WeakMap,J=R.createTreeWalker(R,129);function K(t,e){if(!O(t)||!t.hasOwnProperty("raw"))throw Error("invalid template strings array");return void 0!==E?E.createHTML(e):e}const Z=(t,e)=>{const s=t.length-1,i=[];let r,n=2===e?"<svg>":3===e?"<math>":"",o=M;for(let e=0;e<s;e++){const s=t[e];let a,l,c=-1,d=0;for(;d<s.length&&(o.lastIndex=d,l=o.exec(s),null!==l);)d=o.lastIndex,o===M?"!--"===l[1]?o=N:void 0!==l[1]?o=H:void 0!==l[2]?(B.test(l[2])&&(r=RegExp("</"+l[2],"g")),o=z):void 0!==l[3]&&(o=z):o===z?">"===l[0]?(o=r??M,c=-1):void 0===l[1]?c=-2:(c=o.lastIndex-l[2].length,a=l[1],o=void 0===l[3]?z:'"'===l[3]?L:j):o===L||o===j?o=z:o===N||o===H?o=M:(o=z,r=void 0);const h=o===z&&t[e+1].startsWith("/>")?" ":"";n+=o===M?s+P:c>=0?(i.push(a),s.slice(0,c)+k+s.slice(c)+q+h):s+q+(-2===c?e:h)}return[K(t,n+(t[s]||"<?>")+(2===e?"</svg>":3===e?"</math>":"")),i]};class G{constructor({strings:t,_$litType$:e},s){let i;this.parts=[];let r=0,n=0;const o=t.length-1,a=this.parts,[l,c]=Z(t,e);if(this.el=G.createElement(l,s),J.currentNode=this.el.content,2===e||3===e){const t=this.el.content.firstChild;t.replaceWith(...t.childNodes)}for(;null!==(i=J.nextNode())&&a.length<o;){if(1===i.nodeType){if(i.hasAttributes())for(const t of i.getAttributeNames())if(t.endsWith(k)){const e=c[n++],s=i.getAttribute(t).split(q),o=/([.?@])?(.*)/.exec(e);a.push({type:1,index:r,name:o[2],strings:s,ctor:"."===o[1]?et:"?"===o[1]?st:"@"===o[1]?it:tt}),i.removeAttribute(t)}else t.startsWith(q)&&(a.push({type:6,index:r}),i.removeAttribute(t));if(B.test(i.tagName)){const t=i.textContent.split(q),e=t.length-1;if(e>0){i.textContent=x?x.emptyScript:"";for(let s=0;s<e;s++)i.append(t[s],T()),J.nextNode(),a.push({type:2,index:++r});i.append(t[e],T())}}}else if(8===i.nodeType)if(i.data===C)a.push({type:2,index:r});else{let t=-1;for(;-1!==(t=i.data.indexOf(q,t+1));)a.push({type:7,index:r}),t+=q.length-1}r++}}static createElement(t,e){const s=R.createElement("template");return s.innerHTML=t,s}}function Q(t,e,s=t,i){if(e===V)return e;let r=void 0!==i?s._$Co?.[i]:s._$Cl;const n=U(e)?void 0:e._$litDirective$;return r?.constructor!==n&&(r?._$AO?.(!1),void 0===n?r=void 0:(r=new n(t),r._$AT(t,s,i)),void 0!==i?(s._$Co??=[])[i]=r:s._$Cl=r),void 0!==r&&(e=Q(t,r._$AS(t,e.values),r,i)),e}class X{constructor(t,e){this._$AV=[],this._$AN=void 0,this._$AD=t,this._$AM=e}get parentNode(){return this._$AM.parentNode}get _$AU(){return this._$AM._$AU}u(t){const{el:{content:e},parts:s}=this._$AD,i=(t?.creationScope??R).importNode(e,!0);J.currentNode=i;let r=J.nextNode(),n=0,o=0,a=s[0];for(;void 0!==a;){if(n===a.index){let e;2===a.type?e=new Y(r,r.nextSibling,this,t):1===a.type?e=new a.ctor(r,a.name,a.strings,this,t):6===a.type&&(e=new rt(r,this,t)),this._$AV.push(e),a=s[++o]}n!==a?.index&&(r=J.nextNode(),n++)}return J.currentNode=R,i}p(t){let e=0;for(const s of this._$AV)void 0!==s&&(void 0!==s.strings?(s._$AI(t,s,e),e+=s.strings.length-2):s._$AI(t[e])),e++}}class Y{get _$AU(){return this._$AM?._$AU??this._$Cv}constructor(t,e,s,i){this.type=2,this._$AH=W,this._$AN=void 0,this._$AA=t,this._$AB=e,this._$AM=s,this.options=i,this._$Cv=i?.isConnected??!0}get parentNode(){let t=this._$AA.parentNode;const e=this._$AM;return void 0!==e&&11===t?.nodeType&&(t=e.parentNode),t}get startNode(){return this._$AA}get endNode(){return this._$AB}_$AI(t,e=this){t=Q(this,t,e),U(t)?t===W||null==t||""===t?(this._$AH!==W&&this._$AR(),this._$AH=W):t!==this._$AH&&t!==V&&this._(t):void 0!==t._$litType$?this.$(t):void 0!==t.nodeType?this.T(t):(t=>O(t)||"function"==typeof t?.[Symbol.iterator])(t)?this.k(t):this._(t)}O(t){return this._$AA.parentNode.insertBefore(t,this._$AB)}T(t){this._$AH!==t&&(this._$AR(),this._$AH=this.O(t))}_(t){this._$AH!==W&&U(this._$AH)?this._$AA.nextSibling.data=t:this.T(R.createTextNode(t)),this._$AH=t}$(t){const{values:e,_$litType$:s}=t,i="number"==typeof s?this._$AC(t):(void 0===s.el&&(s.el=G.createElement(K(s.h,s.h[0]),this.options)),s);if(this._$AH?._$AD===i)this._$AH.p(e);else{const t=new X(i,this),s=t.u(this.options);t.p(e),this.T(s),this._$AH=t}}_$AC(t){let e=F.get(t.strings);return void 0===e&&F.set(t.strings,e=new G(t)),e}k(t){O(this._$AH)||(this._$AH=[],this._$AR());const e=this._$AH;let s,i=0;for(const r of t)i===e.length?e.push(s=new Y(this.O(T()),this.O(T()),this,this.options)):s=e[i],s._$AI(r),i++;i<e.length&&(this._$AR(s&&s._$AB.nextSibling,i),e.length=i)}_$AR(t=this._$AA.nextSibling,e){for(this._$AP?.(!1,!0,e);t!==this._$AB;){const e=w(t).nextSibling;w(t).remove(),t=e}}setConnected(t){void 0===this._$AM&&(this._$Cv=t,this._$AP?.(t))}}class tt{get tagName(){return this.element.tagName}get _$AU(){return this._$AM._$AU}constructor(t,e,s,i,r){this.type=1,this._$AH=W,this._$AN=void 0,this.element=t,this.name=e,this._$AM=i,this.options=r,s.length>2||""!==s[0]||""!==s[1]?(this._$AH=Array(s.length-1).fill(new String),this.strings=s):this._$AH=W}_$AI(t,e=this,s,i){const r=this.strings;let n=!1;if(void 0===r)t=Q(this,t,e,0),n=!U(t)||t!==this._$AH&&t!==V,n&&(this._$AH=t);else{const i=t;let o,a;for(t=r[0],o=0;o<r.length-1;o++)a=Q(this,i[s+o],e,o),a===V&&(a=this._$AH[o]),n||=!U(a)||a!==this._$AH[o],a===W?t=W:t!==W&&(t+=(a??"")+r[o+1]),this._$AH[o]=a}n&&!i&&this.j(t)}j(t){t===W?this.element.removeAttribute(this.name):this.element.setAttribute(this.name,t??"")}}class et extends tt{constructor(){super(...arguments),this.type=3}j(t){this.element[this.name]=t===W?void 0:t}}class st extends tt{constructor(){super(...arguments),this.type=4}j(t){this.element.toggleAttribute(this.name,!!t&&t!==W)}}class it extends tt{constructor(t,e,s,i,r){super(t,e,s,i,r),this.type=5}_$AI(t,e=this){if((t=Q(this,t,e,0)??W)===V)return;const s=this._$AH,i=t===W&&s!==W||t.capture!==s.capture||t.once!==s.once||t.passive!==s.passive,r=t!==W&&(s===W||i);i&&this.element.removeEventListener(this.name,this,s),r&&this.element.addEventListener(this.name,this,t),this._$AH=t}handleEvent(t){"function"==typeof this._$AH?this._$AH.call(this.options?.host??this.element,t):this._$AH.handleEvent(t)}}class rt{constructor(t,e,s){this.element=t,this.type=6,this._$AN=void 0,this._$AM=e,this.options=s}get _$AU(){return this._$AM._$AU}_$AI(t){Q(this,t)}}const nt=S.litHtmlPolyfillSupport;nt?.(G,Y),(S.litHtmlVersions??=[]).push("3.3.3");const ot=globalThis;
+const x=globalThis,w=t=>t,S=x.trustedTypes,E=S?S.createPolicy("lit-html",{createHTML:t=>t}):void 0,k="$lit$",q=`lit$${Math.random().toFixed(9).slice(2)}$`,C="?"+q,P=`<${C}>`,T=document,R=()=>T.createComment(""),U=t=>null===t||"object"!=typeof t&&"function"!=typeof t,O=Array.isArray,I="[ \t\n\f\r]",M=/<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g,N=/-->/g,H=/>/g,z=RegExp(`>|${I}(?:([^\\s"'>=/]+)(${I}*=${I}*(?:[^ \t\n\f\r"'\`<>=]|("|')|))|$)`,"g"),j=/'/g,B=/"/g,L=/^(?:script|style|textarea|title)$/i,D=(t=>(e,...s)=>({_$litType$:t,strings:e,values:s}))(1),V=Symbol.for("lit-noChange"),W=Symbol.for("lit-nothing"),F=new WeakMap,J=T.createTreeWalker(T,129);function K(t,e){if(!O(t)||!t.hasOwnProperty("raw"))throw Error("invalid template strings array");return void 0!==E?E.createHTML(e):e}const Z=(t,e)=>{const s=t.length-1,i=[];let r,n=2===e?"<svg>":3===e?"<math>":"",o=M;for(let e=0;e<s;e++){const s=t[e];let a,l,c=-1,d=0;for(;d<s.length&&(o.lastIndex=d,l=o.exec(s),null!==l);)d=o.lastIndex,o===M?"!--"===l[1]?o=N:void 0!==l[1]?o=H:void 0!==l[2]?(L.test(l[2])&&(r=RegExp("</"+l[2],"g")),o=z):void 0!==l[3]&&(o=z):o===z?">"===l[0]?(o=r??M,c=-1):void 0===l[1]?c=-2:(c=o.lastIndex-l[2].length,a=l[1],o=void 0===l[3]?z:'"'===l[3]?B:j):o===B||o===j?o=z:o===N||o===H?o=M:(o=z,r=void 0);const h=o===z&&t[e+1].startsWith("/>")?" ":"";n+=o===M?s+P:c>=0?(i.push(a),s.slice(0,c)+k+s.slice(c)+q+h):s+q+(-2===c?e:h)}return[K(t,n+(t[s]||"<?>")+(2===e?"</svg>":3===e?"</math>":"")),i]};class G{constructor({strings:t,_$litType$:e},s){let i;this.parts=[];let r=0,n=0;const o=t.length-1,a=this.parts,[l,c]=Z(t,e);if(this.el=G.createElement(l,s),J.currentNode=this.el.content,2===e||3===e){const t=this.el.content.firstChild;t.replaceWith(...t.childNodes)}for(;null!==(i=J.nextNode())&&a.length<o;){if(1===i.nodeType){if(i.hasAttributes())for(const t of i.getAttributeNames())if(t.endsWith(k)){const e=c[n++],s=i.getAttribute(t).split(q),o=/([.?@])?(.*)/.exec(e);a.push({type:1,index:r,name:o[2],strings:s,ctor:"."===o[1]?et:"?"===o[1]?st:"@"===o[1]?it:tt}),i.removeAttribute(t)}else t.startsWith(q)&&(a.push({type:6,index:r}),i.removeAttribute(t));if(L.test(i.tagName)){const t=i.textContent.split(q),e=t.length-1;if(e>0){i.textContent=S?S.emptyScript:"";for(let s=0;s<e;s++)i.append(t[s],R()),J.nextNode(),a.push({type:2,index:++r});i.append(t[e],R())}}}else if(8===i.nodeType)if(i.data===C)a.push({type:2,index:r});else{let t=-1;for(;-1!==(t=i.data.indexOf(q,t+1));)a.push({type:7,index:r}),t+=q.length-1}r++}}static createElement(t,e){const s=T.createElement("template");return s.innerHTML=t,s}}function Q(t,e,s=t,i){if(e===V)return e;let r=void 0!==i?s._$Co?.[i]:s._$Cl;const n=U(e)?void 0:e._$litDirective$;return r?.constructor!==n&&(r?._$AO?.(!1),void 0===n?r=void 0:(r=new n(t),r._$AT(t,s,i)),void 0!==i?(s._$Co??=[])[i]=r:s._$Cl=r),void 0!==r&&(e=Q(t,r._$AS(t,e.values),r,i)),e}class X{constructor(t,e){this._$AV=[],this._$AN=void 0,this._$AD=t,this._$AM=e}get parentNode(){return this._$AM.parentNode}get _$AU(){return this._$AM._$AU}u(t){const{el:{content:e},parts:s}=this._$AD,i=(t?.creationScope??T).importNode(e,!0);J.currentNode=i;let r=J.nextNode(),n=0,o=0,a=s[0];for(;void 0!==a;){if(n===a.index){let e;2===a.type?e=new Y(r,r.nextSibling,this,t):1===a.type?e=new a.ctor(r,a.name,a.strings,this,t):6===a.type&&(e=new rt(r,this,t)),this._$AV.push(e),a=s[++o]}n!==a?.index&&(r=J.nextNode(),n++)}return J.currentNode=T,i}p(t){let e=0;for(const s of this._$AV)void 0!==s&&(void 0!==s.strings?(s._$AI(t,s,e),e+=s.strings.length-2):s._$AI(t[e])),e++}}class Y{get _$AU(){return this._$AM?._$AU??this._$Cv}constructor(t,e,s,i){this.type=2,this._$AH=W,this._$AN=void 0,this._$AA=t,this._$AB=e,this._$AM=s,this.options=i,this._$Cv=i?.isConnected??!0}get parentNode(){let t=this._$AA.parentNode;const e=this._$AM;return void 0!==e&&11===t?.nodeType&&(t=e.parentNode),t}get startNode(){return this._$AA}get endNode(){return this._$AB}_$AI(t,e=this){t=Q(this,t,e),U(t)?t===W||null==t||""===t?(this._$AH!==W&&this._$AR(),this._$AH=W):t!==this._$AH&&t!==V&&this._(t):void 0!==t._$litType$?this.$(t):void 0!==t.nodeType?this.T(t):(t=>O(t)||"function"==typeof t?.[Symbol.iterator])(t)?this.k(t):this._(t)}O(t){return this._$AA.parentNode.insertBefore(t,this._$AB)}T(t){this._$AH!==t&&(this._$AR(),this._$AH=this.O(t))}_(t){this._$AH!==W&&U(this._$AH)?this._$AA.nextSibling.data=t:this.T(T.createTextNode(t)),this._$AH=t}$(t){const{values:e,_$litType$:s}=t,i="number"==typeof s?this._$AC(t):(void 0===s.el&&(s.el=G.createElement(K(s.h,s.h[0]),this.options)),s);if(this._$AH?._$AD===i)this._$AH.p(e);else{const t=new X(i,this),s=t.u(this.options);t.p(e),this.T(s),this._$AH=t}}_$AC(t){let e=F.get(t.strings);return void 0===e&&F.set(t.strings,e=new G(t)),e}k(t){O(this._$AH)||(this._$AH=[],this._$AR());const e=this._$AH;let s,i=0;for(const r of t)i===e.length?e.push(s=new Y(this.O(R()),this.O(R()),this,this.options)):s=e[i],s._$AI(r),i++;i<e.length&&(this._$AR(s&&s._$AB.nextSibling,i),e.length=i)}_$AR(t=this._$AA.nextSibling,e){for(this._$AP?.(!1,!0,e);t!==this._$AB;){const e=w(t).nextSibling;w(t).remove(),t=e}}setConnected(t){void 0===this._$AM&&(this._$Cv=t,this._$AP?.(t))}}class tt{get tagName(){return this.element.tagName}get _$AU(){return this._$AM._$AU}constructor(t,e,s,i,r){this.type=1,this._$AH=W,this._$AN=void 0,this.element=t,this.name=e,this._$AM=i,this.options=r,s.length>2||""!==s[0]||""!==s[1]?(this._$AH=Array(s.length-1).fill(new String),this.strings=s):this._$AH=W}_$AI(t,e=this,s,i){const r=this.strings;let n=!1;if(void 0===r)t=Q(this,t,e,0),n=!U(t)||t!==this._$AH&&t!==V,n&&(this._$AH=t);else{const i=t;let o,a;for(t=r[0],o=0;o<r.length-1;o++)a=Q(this,i[s+o],e,o),a===V&&(a=this._$AH[o]),n||=!U(a)||a!==this._$AH[o],a===W?t=W:t!==W&&(t+=(a??"")+r[o+1]),this._$AH[o]=a}n&&!i&&this.j(t)}j(t){t===W?this.element.removeAttribute(this.name):this.element.setAttribute(this.name,t??"")}}class et extends tt{constructor(){super(...arguments),this.type=3}j(t){this.element[this.name]=t===W?void 0:t}}class st extends tt{constructor(){super(...arguments),this.type=4}j(t){this.element.toggleAttribute(this.name,!!t&&t!==W)}}class it extends tt{constructor(t,e,s,i,r){super(t,e,s,i,r),this.type=5}_$AI(t,e=this){if((t=Q(this,t,e,0)??W)===V)return;const s=this._$AH,i=t===W&&s!==W||t.capture!==s.capture||t.once!==s.once||t.passive!==s.passive,r=t!==W&&(s===W||i);i&&this.element.removeEventListener(this.name,this,s),r&&this.element.addEventListener(this.name,this,t),this._$AH=t}handleEvent(t){"function"==typeof this._$AH?this._$AH.call(this.options?.host??this.element,t):this._$AH.handleEvent(t)}}class rt{constructor(t,e,s){this.element=t,this.type=6,this._$AN=void 0,this._$AM=e,this.options=s}get _$AU(){return this._$AM._$AU}_$AI(t){Q(this,t)}}const nt=x.litHtmlPolyfillSupport;nt?.(G,Y),(x.litHtmlVersions??=[]).push("3.3.3");const ot=globalThis;
 /**
  * @license
  * Copyright 2017 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
- */class at extends A{constructor(){super(...arguments),this.renderOptions={host:this},this._$Do=void 0}createRenderRoot(){const t=super.createRenderRoot();return this.renderOptions.renderBefore??=t.firstChild,t}update(t){const e=this.render();this.hasUpdated||(this.renderOptions.isConnected=this.isConnected),super.update(t),this._$Do=((t,e,s)=>{const i=s?.renderBefore??e;let r=i._$litPart$;if(void 0===r){const t=s?.renderBefore??null;i._$litPart$=r=new Y(e.insertBefore(T(),t),t,void 0,s??{})}return r._$AI(t),r})(e,this.renderRoot,this.renderOptions)}connectedCallback(){super.connectedCallback(),this._$Do?.setConnected(!0)}disconnectedCallback(){super.disconnectedCallback(),this._$Do?.setConnected(!1)}render(){return V}}at._$litElement$=!0,at.finalized=!0,ot.litElementHydrateSupport?.({LitElement:at});const lt=ot.litElementPolyfillSupport;lt?.({LitElement:at}),(ot.litElementVersions??=[]).push("4.2.2");
+ */class at extends A{constructor(){super(...arguments),this.renderOptions={host:this},this._$Do=void 0}createRenderRoot(){const t=super.createRenderRoot();return this.renderOptions.renderBefore??=t.firstChild,t}update(t){const e=this.render();this.hasUpdated||(this.renderOptions.isConnected=this.isConnected),super.update(t),this._$Do=((t,e,s)=>{const i=s?.renderBefore??e;let r=i._$litPart$;if(void 0===r){const t=s?.renderBefore??null;i._$litPart$=r=new Y(e.insertBefore(R(),t),t,void 0,s??{})}return r._$AI(t),r})(e,this.renderRoot,this.renderOptions)}connectedCallback(){super.connectedCallback(),this._$Do?.setConnected(!0)}disconnectedCallback(){super.disconnectedCallback(),this._$Do?.setConnected(!1)}render(){return V}}at._$litElement$=!0,at.finalized=!0,ot.litElementHydrateSupport?.({LitElement:at});const lt=ot.litElementPolyfillSupport;lt?.({LitElement:at}),(ot.litElementVersions??=[]).push("4.2.2");
 /**
  * @license
  * Copyright 2017 Google LLC
@@ -36,7 +36,7 @@ const ct=t=>(e,s)=>{void 0!==s?s.addInitializer(()=>{customElements.define(t,e)}
  * @license
  * Copyright 2017 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
- */function pt(t){return ut({...t,state:!0,attribute:!1})}const _t=2,ft=3,gt=5,mt=6;function yt(t){if(t instanceof Error&&t.message)return t.message;if("object"==typeof t&&null!==t&&"message"in t){const e=t.message;if("string"==typeof e&&e.trim())return e}return"Seerr request failed"}function vt(t){return t.title||t.name||t.original_title||t.original_name||"Untitled"}function $t(t){return t?t.startsWith("http://")||t.startsWith("https://")?t:`https://image.tmdb.org/t/p/w185${t}`:null}function bt(t){switch(t.media_info?.status){case gt:return"Available";case _t:return"Pending";case ft:return"Processing";case mt:return"Blocked";default:return null}}function At(t){const e=t?.media_info?.tmdb_id;return"number"==typeof e?e:"number"==typeof t?.id?t.id:null}function St(t){const e=Number(t.status),s=Number(t.media?.media_info?.status);return 3===e?"declined":5===e||s===gt?"available":s===ft?"processing":2===e?"approved":"pending"}function wt(t){const e=t.media;if(!e)return null;const s=function(t){const e=t?.media_info?.media_type??t?.media_type;return"tv"===e||"movie"===e?e:t?.name&&!t.title||Array.isArray(t?.seasons)?"tv":"movie"}(e);return"movie"!==s&&"tv"!==s?null:{title:vt(e),mediaType:s,posterUrl:$t(e.poster_path),status:St(t),seasonCount:"number"==typeof t.season_count?t.season_count:null,seasons:null,tmdbId:At(e),createdAt:t.created_at??null}}async function xt(t,e,s){const i=await t.connection.sendMessagePromise({type:"call_service",domain:"overseerr",service:e,service_data:s,return_response:!0});if(!i?.response)throw new Error("Seerr returned no response");return i.response}let Et=class extends at{constructor(){super(...arguments),this._entries=[],this._error=null,this._entriesRequested=!1}setConfig(t){this._config={...t,type:"custom:seerr-request-card",config_entry_id:t.config_entry_id??""}}updated(t){t.has("hass")&&this.hass&&!this._entriesRequested&&(this._entriesRequested=!0,this._loadEntries())}async _loadEntries(){try{this._entries=await this.hass.connection.sendMessagePromise({type:"config_entries/get",domain:"overseerr"}),this._error=null}catch(t){this._error=t instanceof Error?t.message:"Could not load Seerr instances"}}_update(t){const e={...this._config,...t};this._config=e,this.dispatchEvent(new CustomEvent("config-changed",{detail:{config:e},bubbles:!0,composed:!0}))}render(){return this._config?D`
+ */function pt(t){return ut({...t,state:!0,attribute:!1})}const _t=2,ft=3,gt=5,mt=6;function yt(t){if(t instanceof Error&&t.message)return t.message;if("object"==typeof t&&null!==t&&"message"in t){const e=t.message;if("string"==typeof e&&e.trim())return e}return"Seerr request failed"}function vt(t){return t.title||t.name||t.original_title||t.original_name||"Untitled"}function $t(t){return t?t.startsWith("http://")||t.startsWith("https://")?t:`https://image.tmdb.org/t/p/w185${t}`:null}function bt(t){switch(t.media_info?.status){case gt:return"Available";case _t:return"Pending";case ft:return"Processing";case mt:return"Blocked";default:return null}}function At(t){const e=t?.media_info?.tmdb_id;return"number"==typeof e?e:"number"==typeof t?.id?t.id:null}function xt(t){const e=Number(t.status),s=Number(t.media?.media_info?.status);return 3===e?"declined":5===e||s===gt?"available":s===ft?"processing":2===e?"approved":"pending"}function wt(t){const e=t.media;if(!e)return null;const s=function(t){const e=t?.media_info?.media_type??t?.media_type;return"tv"===e||"movie"===e?e:t?.name&&!t.title||Array.isArray(t?.seasons)?"tv":"movie"}(e);return"movie"!==s&&"tv"!==s?null:{title:vt(e),mediaType:s,posterUrl:$t(e.poster_path),status:xt(t),seasonCount:"number"==typeof t.season_count?t.season_count:null,seasons:null,tmdbId:At(e),createdAt:t.created_at??null}}async function St(t,e,s){const i=await t.connection.sendMessagePromise({type:"call_service",domain:"overseerr",service:e,service_data:s,return_response:!0});if(!i?.response)throw new Error("Seerr returned no response");return i.response}let Et=class extends at{constructor(){super(...arguments),this._entries=[],this._error=null,this._entriesRequested=!1}setConfig(t){this._config={...t,type:"custom:seerr-request-card",config_entry_id:t.config_entry_id??""}}updated(t){t.has("hass")&&this.hass&&!this._entriesRequested&&(this._entriesRequested=!0,this._loadEntries())}async _loadEntries(){try{this._entries=await this.hass.connection.sendMessagePromise({type:"config_entries/get",domain:"overseerr"}),this._error=null}catch(t){this._error=t instanceof Error?t.message:"Could not load Seerr instances"}}_update(t){const e={...this._config,...t};this._config=e,this.dispatchEvent(new CustomEvent("config-changed",{detail:{config:e},bubbles:!0,composed:!0}))}render(){return this._config?D`
       <div class="editor">
         <label>
           Name
@@ -129,52 +129,7 @@ const ct=t=>(e,s)=>{void 0!==s?s.addInitializer(()=>{customElements.define(t,e)}
     `}_renderPicker(){const t=this._picker;if(!t)return D``;const e=this._knownSeasons.length>0;return D`
       <section class="picker" data-testid="season-picker">
         <div class="eyebrow">Seasons</div>
-        ${e?D`
-              <label class="check">
-                <input
-                  type="checkbox"
-                  data-testid="select-all"
-                  .checked=${this._selectedSeasons.size===this._knownSeasons.length}
-                  @change=${this._toggleAll}
-                />
-                Select all
-              </label>
-              <div class="season-grid">
-                ${this._knownSeasons.map(t=>D`
-                    <label class="check">
-                      <input
-                        type="checkbox"
-                        data-testid="season"
-                        data-season=${t.season_number}
-                        .checked=${this._selectedSeasons.has(t.season_number)}
-                        @change=${e=>this._toggleSeason(t.season_number,e.target.checked)}
-                      />
-                      Season ${t.season_number}
-                      ${t.episode_count?D`<span class="meta">${t.episode_count} episodes</span>`:""}
-                    </label>
-                  `)}
-              </div>
-            `:D`
-              <label class="check">
-                <input
-                  type="checkbox"
-                  data-testid="all-seasons"
-                  .checked=${this._allSeasons}
-                  @change=${t=>{this._allSeasons=t.target.checked}}
-                />
-                All seasons
-              </label>
-              <label class="manual">
-                Season numbers
-                <input
-                  data-testid="season-numbers"
-                  placeholder="1, 2, 4"
-                  .value=${this._seasonText}
-                  @input=${t=>{this._seasonText=t.target.value}}
-                />
-              </label>
-              <p class="hint">Leave the numbers empty to request every season.</p>
-            `}
+        ${e?this._renderSeasonButtons():this._renderUnknownSeasons()}
         ${this._pickerError?D`<p class="error">${this._pickerError}</p>`:""}
         <div class="picker-actions">
           <button type="button" class="ghost" data-testid="cancel-seasons" @click=${this._closePicker}>Cancel</button>
@@ -188,6 +143,60 @@ const ct=t=>(e,s)=>{void 0!==s?s.addInitializer(()=>{customElements.define(t,e)}
           </button>
         </div>
       </section>
+    `}_renderSeasonButtons(){const t=this._knownSeasons.map(t=>t.season_number),e=function(t){if(0===t.length)return[];const e=t.length<=7?1:t.length<=14?2:3,s=Math.max(e,Math.ceil(t.length/7)),i=Math.ceil(t.length/s),r=[];for(let e=0;e<t.length;e+=i)r.push(t.slice(e,e+i));return r}(t),s=t.every(t=>this._selectedSeasons.has(t));return D`
+      <div class="season-rows" data-testid="season-buttons">
+        ${e.map((t,i)=>D`
+            <div class="season-row" role="group">
+              ${t.map(t=>D`
+                  <button
+                    type="button"
+                    class="seg"
+                    data-testid="season"
+                    data-season=${t}
+                    aria-pressed=${this._selectedSeasons.has(t)?"true":"false"}
+                    @click=${()=>this._pressSeason(t)}
+                  >
+                    ${t}
+                  </button>
+                `)}
+              ${i===e.length-1?D`
+                    <button
+                      type="button"
+                      class="seg"
+                      data-testid="select-all"
+                      aria-pressed=${s?"true":"false"}
+                      @click=${this._pressAll}
+                    >
+                      All
+                    </button>
+                  `:""}
+            </div>
+          `)}
+      </div>
+    `}_renderUnknownSeasons(){return D`
+      <div class="season-rows">
+        <div class="season-row compact" role="group">
+          <button
+            type="button"
+            class="seg"
+            data-testid="all-seasons"
+            aria-pressed=${this._allSeasons?"true":"false"}
+            @click=${this._pressUnknownAll}
+          >
+            All
+          </button>
+        </div>
+      </div>
+      <label class="manual">
+        Season numbers
+        <input
+          data-testid="season-numbers"
+          placeholder="1, 2, 4"
+          .value=${this._seasonText}
+          @input=${t=>{this._seasonText=t.target.value,this._seasonText.trim()&&(this._allSeasons=!1)}}
+        />
+      </label>
+      <p class="hint">Type season numbers, or leave them empty with All selected.</p>
     `}_renderLastRequest(){const t=this._lastRequest;if(!t)return D`<section class="latest empty" data-testid="last-request">${this._latestError??"No requests yet."}</section>`;const e=function(t){return"tv"!==t.mediaType?null:t.seasons&&t.seasons.length>0?`Seasons ${t.seasons.join(", ")}`:t.seasons&&0===t.seasons.length?"All seasons":"number"==typeof t.seasonCount?1===t.seasonCount?"1 season":`${t.seasonCount} seasons`:null}(t);return D`
       <section class="latest" data-testid="last-request">
         <div class="poster small">
@@ -200,7 +209,7 @@ const ct=t=>(e,s)=>{void 0!==s?s.addInitializer(()=>{customElements.define(t,e)}
           <span class="status status-${t.status}" data-testid="last-status">${function(t){switch(t){case"pending":return"Pending";case"approved":return"Approved";case"processing":return"Processing";case"available":return"Available";case"declined":return"Declined";case"failed":return"Failed";default:return t}}(t.status)}</span>
         </div>
       </section>
-    `}_onSearchInput(t){this._query=t.target.value,this._searchTimer&&clearTimeout(this._searchTimer),this._searchTimer=setTimeout(()=>{this._search()},300)}async _search(){const t=this._query.trim(),e=++this._searchToken;if(!t)return this._results=[],this._error=null,this._loading=!1,void this._closePicker();this._loading=!0,this._error=null;try{const s=await async function(t,e,s){return((await xt(t,"search_media",{config_entry_id:e,query:s})).results??[]).filter(t=>"movie"===t.media_type||"tv"===t.media_type)}(this.hass,this.config.config_entry_id,t);if(e!==this._searchToken)return;this._results=s,this._closePickerUnlessListed(s)}catch(t){if(e!==this._searchToken)return;this._results=[],this._error=yt(t),this._closePicker()}finally{e===this._searchToken&&(this._loading=!1)}}async _loadLatest(){const t=this.config.config_entry_id;try{const e=await async function(t,e){return(await xt(t,"get_requests",{config_entry_id:e,sort_order:"added"})).requests??[]}(this.hass,t);if(this.config.config_entry_id!==t)return;this._requests=e,this._latestError=null;const s=function(t){const e=t.map(t=>({request:t,view:wt(t)})).filter(t=>null!==t.view);return 0===e.length?null:(e.sort((t,e)=>String(e.view.createdAt??"").localeCompare(String(t.view.createdAt??""))),e[0].view)}(e);if(!s)return;const i=this._lastRequest;if(i?.createdAt&&s.createdAt&&s.createdAt<i.createdAt&&i.tmdbId!==s.tmdbId)return;const r=i?.tmdbId===s.tmdbId?i.seasons:null;this._lastRequest={...s,seasons:r}}catch(t){this._latestError=yt(t)}}async _resolveEventEntity(){const t=this.config.config_entry_id;try{const e=await this.hass.connection.sendMessagePromise({type:"config/entity_registry/list"});if(this.config.config_entry_id!==t)return;const s=e.find(e=>"overseerr"===e.platform&&e.unique_id===`${t}-media`);this._eventEntityId=s?.entity_id??null,this._eventBaseline=null,this._applyEventUpdate()}catch{this._eventEntityId=null}}_applyEventUpdate(){if(!this._eventEntityId||!this.hass)return;const t=this.hass.states[this._eventEntityId];if(!t)return;const e=`${t.last_changed??""}|${t.state}`;if(null===this._eventBaseline)return void(this._eventBaseline=e);if(e===this._eventBaseline)return;this._eventBaseline=e;const s=function(t){if(!t)return null;const e=function(t){switch(t){case"pending":return"pending";case"approved":case"auto_approved":return"approved";case"available":return"available";case"failed":return"failed";case"declined":return"declined";default:return null}}(t.state),s=t.attributes.media;if(!e||"object"!=typeof s||null===s)return null;const i=s,r=Number(i.tmdb_id),n=t.attributes.entity_picture,o=t.attributes.subject;return{title:"string"==typeof o&&o.trim()?o:"Request",mediaType:"tv"===i.media_type?"tv":"movie",posterUrl:"string"==typeof n&&n?n:null,status:e,seasonCount:null,seasons:null,tmdbId:Number.isFinite(r)?r:null,createdAt:t.last_changed??null}}(t);s&&(this._lastRequest&&null!==this._lastRequest.tmdbId&&this._lastRequest.tmdbId===s.tmdbId?this._lastRequest={...this._lastRequest,title:s.title||this._lastRequest.title,posterUrl:s.posterUrl??this._lastRequest.posterUrl,status:s.status}:this._lastRequest=s)}async _onRequest(t){if(function(t){return"tv"===t.media_type&&null===bt(t)}(t)){const e=function(t,e){for(const s of t){const t=s.media;if(t&&At(t)===e&&Array.isArray(t.seasons))return t.seasons.filter(t=>Number(t.season_number)>0).sort((t,e)=>t.season_number-e.season_number)}return[]}(this._requests,t.id);return this._picker=t,this._knownSeasons=e,this._selectedSeasons=new Set(e.map(t=>t.season_number)),this._allSeasons=!0,this._seasonText="",void(this._pickerError=null)}await this._submit(t)}_toggleAll(t){const e=t.target.checked;this._selectedSeasons=e?new Set(this._knownSeasons.map(t=>t.season_number)):new Set}_toggleSeason(t,e){const s=new Set(this._selectedSeasons);e?s.add(t):s.delete(t),this._selectedSeasons=s}_closePicker(){this._picker=null,this._pickerError=null}_closePickerUnlessListed(t){const e=this._picker;if(!e)return;t.some(t=>t.id===e.id&&t.media_type===e.media_type)||this._closePicker()}async _confirmSeasons(){const t=this._picker;if(!t)return;if(this._knownSeasons.length>0){const e=[...this._selectedSeasons].sort((t,e)=>t-e);return 0===e.length?void(this._pickerError="Select at least one season."):void await this._submit(t,e)}const e=function(t){const e=t.trim();if(!e)return[];const s=e.split(/[^0-9]+/).filter(Boolean);if(0===s.length)return null;const i=s.map(t=>Number(t)).filter(t=>Number.isInteger(t)&&t>0);return i.length!==s.length?null:[...new Set(i)].sort((t,e)=>t-e)}(this._seasonText);null!==e?e.length>0?await this._submit(t,e):this._allSeasons?await this._submit(t):this._pickerError="Select at least one season.":this._pickerError="Enter season numbers separated by commas."}async _submit(t,e){this._requestingId=t.id,this._pickerError=null;try{await async function(t,e,s,i,r){const n={config_entry_id:e,media_type:s,media_id:i};r&&r.length>0&&(n.seasons=r),await xt(t,"request_media",n)}(this.hass,this.config.config_entry_id,t.media_type,t.id,e),this._requestedIds=new Set(this._requestedIds).add(t.id),this._lastRequest={title:vt(t),mediaType:t.media_type,posterUrl:$t(t.poster_path),status:"pending",seasonCount:e&&e.length>0?e.length:null,seasons:"tv"===t.media_type?e??[]:null,tmdbId:t.id,createdAt:(new Date).toISOString()},this._picker=null,this._notify(`Requested ${vt(t)} in Seerr`),await this._loadLatest()}catch(e){const s=yt(e);this._picker?this._pickerError=s:this._error=s,this._notify(`Could not request ${vt(t)}: ${s}`)}finally{this._requestingId=null}}_notify(t){this.dispatchEvent(new CustomEvent("hass-notification",{detail:{message:t},bubbles:!0,composed:!0}))}static{this.styles=o`
+    `}_onSearchInput(t){this._query=t.target.value,this._searchTimer&&clearTimeout(this._searchTimer),this._searchTimer=setTimeout(()=>{this._search()},300)}async _search(){const t=this._query.trim(),e=++this._searchToken;if(!t)return this._results=[],this._error=null,this._loading=!1,void this._closePicker();this._loading=!0,this._error=null;try{const s=await async function(t,e,s){return((await St(t,"search_media",{config_entry_id:e,query:s})).results??[]).filter(t=>"movie"===t.media_type||"tv"===t.media_type)}(this.hass,this.config.config_entry_id,t);if(e!==this._searchToken)return;this._results=s,this._closePickerUnlessListed(s)}catch(t){if(e!==this._searchToken)return;this._results=[],this._error=yt(t),this._closePicker()}finally{e===this._searchToken&&(this._loading=!1)}}async _loadLatest(){const t=this.config.config_entry_id;try{const e=await async function(t,e){return(await St(t,"get_requests",{config_entry_id:e,sort_order:"added"})).requests??[]}(this.hass,t);if(this.config.config_entry_id!==t)return;this._requests=e,this._latestError=null;const s=function(t){const e=t.map(t=>({request:t,view:wt(t)})).filter(t=>null!==t.view);return 0===e.length?null:(e.sort((t,e)=>String(e.view.createdAt??"").localeCompare(String(t.view.createdAt??""))),e[0].view)}(e);if(!s)return;const i=this._lastRequest;if(i?.createdAt&&s.createdAt&&s.createdAt<i.createdAt&&i.tmdbId!==s.tmdbId)return;const r=i?.tmdbId===s.tmdbId?i.seasons:null;this._lastRequest={...s,seasons:r}}catch(t){this._latestError=yt(t)}}async _resolveEventEntity(){const t=this.config.config_entry_id;try{const e=await this.hass.connection.sendMessagePromise({type:"config/entity_registry/list"});if(this.config.config_entry_id!==t)return;const s=e.find(e=>"overseerr"===e.platform&&e.unique_id===`${t}-media`);this._eventEntityId=s?.entity_id??null,this._eventBaseline=null,this._applyEventUpdate()}catch{this._eventEntityId=null}}_applyEventUpdate(){if(!this._eventEntityId||!this.hass)return;const t=this.hass.states[this._eventEntityId];if(!t)return;const e=`${t.last_changed??""}|${t.state}`;if(null===this._eventBaseline)return void(this._eventBaseline=e);if(e===this._eventBaseline)return;this._eventBaseline=e;const s=function(t){if(!t)return null;const e=function(t){switch(t){case"pending":return"pending";case"approved":case"auto_approved":return"approved";case"available":return"available";case"failed":return"failed";case"declined":return"declined";default:return null}}(t.state),s=t.attributes.media;if(!e||"object"!=typeof s||null===s)return null;const i=s,r=Number(i.tmdb_id),n=t.attributes.entity_picture,o=t.attributes.subject;return{title:"string"==typeof o&&o.trim()?o:"Request",mediaType:"tv"===i.media_type?"tv":"movie",posterUrl:"string"==typeof n&&n?n:null,status:e,seasonCount:null,seasons:null,tmdbId:Number.isFinite(r)?r:null,createdAt:t.last_changed??null}}(t);s&&(this._lastRequest&&null!==this._lastRequest.tmdbId&&this._lastRequest.tmdbId===s.tmdbId?this._lastRequest={...this._lastRequest,title:s.title||this._lastRequest.title,posterUrl:s.posterUrl??this._lastRequest.posterUrl,status:s.status}:this._lastRequest=s)}async _onRequest(t){if(function(t){return"tv"===t.media_type&&null===bt(t)}(t)){const e=function(t,e){for(const s of t){const t=s.media;if(t&&At(t)===e&&Array.isArray(t.seasons))return t.seasons.filter(t=>Number(t.season_number)>0).sort((t,e)=>t.season_number-e.season_number)}return[]}(this._requests,t.id);return this._picker=t,this._knownSeasons=e,this._selectedSeasons=new Set(e.map(t=>t.season_number)),this._allSeasons=!0,this._seasonText="",void(this._pickerError=null)}await this._submit(t)}_pressAll(){this._selectedSeasons=new Set(this._knownSeasons.map(t=>t.season_number))}_pressUnknownAll(){this._allSeasons=!this._allSeasons,this._allSeasons&&(this._seasonText="")}_pressSeason(t){const e=new Set(this._selectedSeasons);e.has(t)?e.delete(t):e.add(t),this._selectedSeasons=e}_closePicker(){this._picker=null,this._pickerError=null}_closePickerUnlessListed(t){const e=this._picker;if(!e)return;t.some(t=>t.id===e.id&&t.media_type===e.media_type)||this._closePicker()}async _confirmSeasons(){const t=this._picker;if(!t)return;if(this._knownSeasons.length>0){const e=[...this._selectedSeasons].sort((t,e)=>t-e);return 0===e.length?void(this._pickerError="Select at least one season."):void await this._submit(t,e)}const e=function(t){const e=t.trim();if(!e)return[];const s=e.split(/[^0-9]+/).filter(Boolean);if(0===s.length)return null;const i=s.map(t=>Number(t)).filter(t=>Number.isInteger(t)&&t>0);return i.length!==s.length?null:[...new Set(i)].sort((t,e)=>t-e)}(this._seasonText);null!==e?e.length>0?await this._submit(t,e):this._allSeasons?await this._submit(t):this._pickerError="Select at least one season.":this._pickerError="Enter season numbers separated by commas."}async _submit(t,e){this._requestingId=t.id,this._pickerError=null;try{await async function(t,e,s,i,r){const n={config_entry_id:e,media_type:s,media_id:i};r&&r.length>0&&(n.seasons=r),await St(t,"request_media",n)}(this.hass,this.config.config_entry_id,t.media_type,t.id,e),this._requestedIds=new Set(this._requestedIds).add(t.id),this._lastRequest={title:vt(t),mediaType:t.media_type,posterUrl:$t(t.poster_path),status:"pending",seasonCount:e&&e.length>0?e.length:null,seasons:"tv"===t.media_type?e??[]:null,tmdbId:t.id,createdAt:(new Date).toISOString()},this._picker=null,this._notify(`Requested ${vt(t)} in Seerr`),await this._loadLatest()}catch(e){const s=yt(e);this._picker?this._pickerError=s:this._error=s,this._notify(`Could not request ${vt(t)}: ${s}`)}finally{this._requestingId=null}}_notify(t){this.dispatchEvent(new CustomEvent("hass-notification",{detail:{message:t},bubbles:!0,composed:!0}))}static{this.styles=o`
     :host {
       display: block;
     }
@@ -371,23 +380,61 @@ const ct=t=>(e,s)=>{void 0!==s?s.addInitializer(()=>{customElements.define(t,e)}
       border-top: 1px solid var(--divider-color, #ccc);
     }
 
-    .check,
     .manual {
       display: flex;
-      align-items: center;
+      flex-direction: column;
+      align-items: stretch;
       gap: 8px;
       font-size: 14px;
     }
 
-    .manual {
+    .season-rows {
+      display: flex;
       flex-direction: column;
-      align-items: stretch;
+      gap: 6px;
     }
 
-    .season-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-      gap: 8px;
+    .season-row {
+      display: flex;
+    }
+
+    button.seg {
+      flex: 1 1 0;
+      min-width: 0;
+      margin-left: -1px;
+      border-radius: 0;
+      border: 1px solid var(--divider-color, #888);
+      padding: 8px 0;
+      background: transparent;
+      color: var(--primary-text-color, #111);
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .season-row button.seg:first-child {
+      margin-left: 0;
+      border-radius: 16px 0 0 16px;
+    }
+
+    .season-row button.seg:last-child {
+      border-radius: 0 16px 16px 0;
+    }
+
+    .season-row button.seg:first-child:last-child {
+      border-radius: 16px;
+    }
+
+    button.seg[aria-pressed='true'] {
+      z-index: 1;
+      background: var(--primary-color, #03a9f4);
+      border-color: var(--primary-color, #03a9f4);
+      color: var(--text-primary-color, #fff);
+    }
+
+    .season-row.compact button.seg {
+      flex: 0 0 auto;
+      min-width: 4.5rem;
+      padding: 8px 16px;
     }
 
     .picker-actions {
