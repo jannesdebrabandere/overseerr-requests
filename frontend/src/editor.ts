@@ -83,6 +83,19 @@ export class SeerrRequestCardEditor extends LitElement {
             )}
           </select>
         </label>
+        <label>
+          TMDB API key
+          <input
+            type="password"
+            autocomplete="off"
+            .value=${this._config.tmdb_api_key ?? ''}
+            placeholder="Needed to list TV seasons"
+            @input=${(event: Event) => {
+              const value = (event.target as HTMLInputElement).value.trim();
+              this._update({ tmdb_api_key: value || undefined });
+            }}
+          />
+        </label>
         ${this._error ? html`<p class="error">${this._error}</p>` : ''}
       </div>
     `;

@@ -1,7 +1,7 @@
 import { LitElement, css, html, type PropertyValues, type TemplateResult } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 
-import { getRequests, lookupSeasonCount, requestMedia, searchMedia } from './api';
+import { getRequests, lookupTmdbSeasons, requestMedia, searchMedia } from './api';
 import './editor';
 import {
   blockedStatusLabel,
@@ -12,7 +12,6 @@ import {
   pickNewestRequest,
   posterUrl,
   seasonButtonRows,
-  seasonInfosFromCount,
   seasonInfosFromMedia,
   seasonSummary,
   seasonsForTitle,
@@ -115,7 +114,7 @@ export class SeerrRequestCard extends LitElement {
 
   private _seasonLookup = 0;
 
-  private readonly _seasonCounts = new Map<number, number>();
+  private readonly _lookedUpSeasons = new Map<number, SeasonInfo[]>();
 
   public setConfig(config: SeerrRequestCardConfig): void {
     if (!config) {
@@ -329,7 +328,11 @@ export class SeerrRequestCard extends LitElement {
           }}
         />
       </label>
-      <p class="hint">Type season numbers, or leave them empty with All selected.</p>
+      <p class="hint">
+        ${this.config.tmdb_api_key?.trim()
+          ? 'Type season numbers, or leave them empty with All selected.'
+          : 'Add a TMDB API key in the card settings to list the seasons. You can still type them here.'}
+      </p>
     `;
   }
 
@@ -484,8 +487,7 @@ export class SeerrRequestCard extends LitElement {
     if (fromResult.length > 0) {
       return fromResult;
     }
-    const cached = this._seasonCounts.get(item.id);
-    return cached ? seasonInfosFromCount(cached) : [];
+    return this._lookedUpSeasons.get(item.id) ?? [];
   }
 
   private _applyKnownSeasons(seasons: SeasonInfo[]): void {
@@ -509,16 +511,21 @@ export class SeerrRequestCard extends LitElement {
       this._seasonsLoading = false;
       return;
     }
+    const apiKey = this.config.tmdb_api_key?.trim() ?? '';
+    if (!apiKey) {
+      this._seasonsLoading = false;
+      return;
+    }
     this._seasonsLoading = true;
     try {
-      const count = await lookupSeasonCount(item.id);
+      const seasons = await lookupTmdbSeasons(item.id, apiKey);
       if (token !== this._seasonLookup || this._picker?.id !== item.id) {
         return;
       }
-      if (count) {
-        this._seasonCounts.set(item.id, count);
+      if (seasons.length > 0) {
+        this._lookedUpSeasons.set(item.id, seasons);
       }
-      this._applyKnownSeasons(count ? seasonInfosFromCount(count) : []);
+      this._applyKnownSeasons(seasons);
     } catch {
       if (token !== this._seasonLookup) {
         return;

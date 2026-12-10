@@ -1,5 +1,5 @@
-import { pickNewestRequest } from './model';
-import type { HomeAssistant, LastRequestView, SearchItem, SeerrRequest } from './types';
+import { pickNewestRequest, seasonInfosFromMedia } from './model';
+import type { HomeAssistant, LastRequestView, SearchItem, SeasonInfo, SeerrRequest } from './types';
 
 interface ServiceResponse<T> {
   response?: T;
@@ -43,25 +43,19 @@ export async function loadLatestRequest(hass: HomeAssistant, configEntryId: stri
   return pickNewestRequest(await getRequests(hass, configEntryId));
 }
 
-/** Season count for a TMDB series id. Search results do not include one. */
-export async function lookupSeasonCount(tmdbId: number): Promise<number | null> {
-  const query = `SELECT ?seasons WHERE { ?item wdt:P4983 "${tmdbId}" . ?item wdt:P2437 ?seasons . } LIMIT 1`;
-  const url = `https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(query)}`;
-  const response = await fetch(url, {
-    headers: { Accept: 'application/sparql-results+json' },
-    signal: AbortSignal.timeout(8000),
-  });
+/** Seasons for a TMDB series. Search results do not include them. */
+export async function lookupTmdbSeasons(tmdbId: number, apiKey: string): Promise<SeasonInfo[]> {
+  const key = apiKey.trim();
+  if (!key) {
+    return [];
+  }
+  const url = new URL(`https://api.themoviedb.org/3/tv/${tmdbId}`);
+  url.searchParams.set('api_key', key);
+  const response = await fetch(url, { signal: AbortSignal.timeout(8000) });
   if (!response.ok) {
-    return null;
+    return [];
   }
-  const body = (await response.json()) as {
-    results?: { bindings?: Array<{ seasons?: { value?: string } }> };
-  };
-  const count = Number(body.results?.bindings?.[0]?.seasons?.value);
-  if (!Number.isInteger(count) || count < 1 || count > 80) {
-    return null;
-  }
-  return count;
+  return seasonInfosFromMedia(await response.json());
 }
 
 export async function requestMedia(

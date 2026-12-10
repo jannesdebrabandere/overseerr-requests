@@ -2,6 +2,7 @@ export interface SeerrRequestCardConfig {
   type: string;
   name?: string;
   config_entry_id: string;
+  tmdb_api_key?: string;
 }
 
 export interface HomeAssistant {
