@@ -11,7 +11,6 @@ import {
   parseSeasonNumbers,
   pickNewestRequest,
   posterUrl,
-  seasonButtonRows,
   seasonInfosFromMedia,
   seasonSummary,
   seasonsForTitle,
@@ -265,61 +264,42 @@ export class SeerrRequestCard extends LitElement {
 
   private _renderSeasonButtons(): TemplateResult {
     const numbers = this._knownSeasons.map((season) => season.season_number);
-    const rows = seasonButtonRows(numbers);
     const allOn = numbers.every((season) => this._selectedSeasons.has(season));
     return html`
-      <div class="season-rows" data-testid="season-buttons">
-        ${rows.map(
-          (row, index) => html`
-            <div class="season-row" role="group">
-              ${row.map(
-                (season) => html`
-                  <button
-                    type="button"
-                    class="seg"
-                    data-testid="season"
-                    data-season=${season}
-                    aria-pressed=${this._selectedSeasons.has(season) ? 'true' : 'false'}
-                    @click=${() => this._pressSeason(season)}
-                  >
-                    ${season}
-                  </button>
-                `,
-              )}
-              ${index === rows.length - 1
-                ? html`
-                    <button
-                      type="button"
-                      class="seg"
-                      data-testid="select-all"
-                      aria-pressed=${allOn ? 'true' : 'false'}
-                      @click=${this._pressAll}
-                    >
-                      All
-                    </button>
-                  `
-                : ''}
-            </div>
+      <div class="season-grid" data-testid="season-buttons" role="group">
+        ${numbers.map(
+          (season) => html`
+            <button
+              type="button"
+              class="seg"
+              data-testid="season"
+              data-season=${season}
+              aria-pressed=${this._selectedSeasons.has(season) ? 'true' : 'false'}
+              @click=${() => this._pressSeason(season)}
+            >
+              ${season}
+            </button>
           `,
         )}
+        <button type="button" class="seg" data-testid="select-all" aria-pressed=${allOn ? 'true' : 'false'} @click=${this._pressAll}>
+          All
+        </button>
       </div>
     `;
   }
 
   private _renderUnknownSeasons(): TemplateResult {
     return html`
-      <div class="season-rows">
-        <div class="season-row compact" role="group">
-          <button
-            type="button"
-            class="seg"
-            data-testid="all-seasons"
-            aria-pressed=${this._allSeasons ? 'true' : 'false'}
-            @click=${this._pressUnknownAll}
-          >
-            All
-          </button>
-        </div>
+      <div class="season-grid" role="group">
+        <button
+          type="button"
+          class="seg"
+          data-testid="all-seasons"
+          aria-pressed=${this._allSeasons ? 'true' : 'false'}
+          @click=${this._pressUnknownAll}
+        >
+          All
+        </button>
       </div>
       <label class="manual">
         Season numbers
@@ -876,22 +856,19 @@ export class SeerrRequestCard extends LitElement {
       font-size: 14px;
     }
 
-    .season-rows {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-
-    .season-row {
-      display: flex;
+    .season-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px 0;
     }
 
     button.seg {
-      flex: 1 1 0;
+      width: 100%;
       min-width: 0;
-      margin-left: -1px;
+      margin: 0;
       border-radius: 0;
       border: 1px solid var(--divider-color, #888);
+      border-left-width: 0;
       padding: 8px 0;
       background: transparent;
       color: var(--primary-text-color, #111);
@@ -899,16 +876,21 @@ export class SeerrRequestCard extends LitElement {
       font-weight: 600;
     }
 
-    .season-row button.seg:first-child {
-      margin-left: 0;
+    .season-grid button.seg:nth-child(4n + 1) {
+      border-left-width: 1px;
       border-radius: 16px 0 0 16px;
     }
 
-    .season-row button.seg:last-child {
+    .season-grid button.seg:nth-child(4n) {
       border-radius: 0 16px 16px 0;
     }
 
-    .season-row button.seg:first-child:last-child {
+    .season-grid button.seg:last-child {
+      border-top-right-radius: 16px;
+      border-bottom-right-radius: 16px;
+    }
+
+    .season-grid button.seg:nth-child(4n + 1):last-child {
       border-radius: 16px;
     }
 
@@ -919,10 +901,12 @@ export class SeerrRequestCard extends LitElement {
       color: var(--text-primary-color, #fff);
     }
 
-    .season-row.compact button.seg {
-      flex: 0 0 auto;
-      min-width: 4.5rem;
-      padding: 8px 16px;
+    button.seg[aria-pressed='true']:has(+ button.seg[aria-pressed='true']:not(:nth-child(4n + 1))) {
+      border-right-color: transparent;
+    }
+
+    button.seg[aria-pressed='true'] + button.seg[aria-pressed='true']:not(:nth-child(4n + 1)) {
+      box-shadow: inset 2px 0 0 #fff;
     }
 
     .picker-actions {
