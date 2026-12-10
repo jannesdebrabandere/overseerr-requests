@@ -1,5 +1,5 @@
-import { pickNewestRequest } from './model';
-import type { HomeAssistant, LastRequestView, SearchItem, SeerrRequest } from './types';
+import { pickNewestRequest, seasonInfosFromMedia } from './model';
+import type { HomeAssistant, LastRequestView, SearchItem, SeasonInfo, SeerrRequest } from './types';
 
 interface ServiceResponse<T> {
   response?: T;
@@ -41,6 +41,21 @@ export async function getRequests(hass: HomeAssistant, configEntryId: string): P
 
 export async function loadLatestRequest(hass: HomeAssistant, configEntryId: string): Promise<LastRequestView | null> {
   return pickNewestRequest(await getRequests(hass, configEntryId));
+}
+
+/** Seasons for a TMDB series. Search results do not include them. */
+export async function lookupTmdbSeasons(tmdbId: number, apiKey: string): Promise<SeasonInfo[]> {
+  const key = apiKey.trim();
+  if (!key) {
+    return [];
+  }
+  const url = new URL(`https://api.themoviedb.org/3/tv/${tmdbId}`);
+  url.searchParams.set('api_key', key);
+  const response = await fetch(url, { signal: AbortSignal.timeout(8000) });
+  if (!response.ok) {
+    return [];
+  }
+  return seasonInfosFromMedia(await response.json());
 }
 
 export async function requestMedia(

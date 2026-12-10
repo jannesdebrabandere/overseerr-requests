@@ -1,16 +1,16 @@
 import { LitElement, css, html, type PropertyValues, type TemplateResult } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 
-import { getRequests, requestMedia, searchMedia } from './api';
+import { getRequests, lookupTmdbSeasons, requestMedia, searchMedia } from './api';
 import './editor';
 import {
   blockedStatusLabel,
   errorMessage,
   lastRequestFromEvent,
-  opensSeasonPicker,
   parseSeasonNumbers,
   pickNewestRequest,
   posterUrl,
+  seasonInfosFromMedia,
   seasonSummary,
   seasonsForTitle,
   statusLabel,
@@ -98,6 +98,8 @@ export class SeerrRequestCard extends LitElement {
 
   @state() private _pickerError: string | null = null;
 
+  @state() private _seasonsLoading = false;
+
   private _searchTimer?: ReturnType<typeof setTimeout>;
 
   private _searchToken = 0;
@@ -107,6 +109,10 @@ export class SeerrRequestCard extends LitElement {
   private _eventEntityId: string | null = null;
 
   private _eventBaseline: string | null = null;
+
+  private _seasonLookup = 0;
+
+  private readonly _lookedUpSeasons = new Map<number, SeasonInfo[]>();
 
   public setConfig(config: SeerrRequestCardConfig): void {
     if (!config) {
@@ -138,6 +144,15 @@ export class SeerrRequestCard extends LitElement {
     if (changed.has('hass')) {
       this._applyEventUpdate();
     }
+    if (changed.has('_picker') && this._picker) {
+      const reveal = this.renderRoot.querySelector('[data-testid="action-reveal"]');
+      const scroll = () => reveal?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      if (reveal && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        reveal.addEventListener('animationend', () => scroll(), { once: true });
+      } else {
+        scroll();
+      }
+    }
   }
 
   protected render(): TemplateResult {
@@ -166,7 +181,6 @@ export class SeerrRequestCard extends LitElement {
             ? html`<p class="hint" data-testid="no-results">No results for “${this._query}”.</p>`
             : ''}
           <div class="results">${this._results.map((item) => this._renderResult(item))}</div>
-          ${this._picker ? this._renderPicker() : ''}
           ${this._renderLastRequest()}
         </div>
       </ha-card>
@@ -176,35 +190,30 @@ export class SeerrRequestCard extends LitElement {
   private _renderResult(item: SearchItem): TemplateResult {
     const blocked = blockedStatusLabel(item);
     const requested = this._requestedIds.has(item.id);
-    const busy = this._requestingId === item.id;
     const year = yearOf(item);
     const meta = [item.media_type === 'movie' ? 'Movie' : 'TV show', year].filter(Boolean).join(' · ');
-    let label = 'Request';
-    if (requested) {
-      label = 'Requested';
-    } else if (busy) {
-      label = 'Requesting…';
-    } else if (blocked) {
-      label = blocked;
-    }
-    const disabled = busy || requested || blocked !== null;
+    const badge = requested ? 'Requested' : blocked;
     const picture = posterUrl(item.poster_path);
+    const open = this._picker?.id === item.id && this._picker.media_type === item.media_type;
 
     return html`
-      <div class="result" data-testid="result" data-id=${item.id}>
-        <div class="poster">${picture ? html`<img src=${picture} alt="" />` : html`<span>${item.media_type === 'movie' ? 'Film' : 'TV'}</span>`}</div>
-        <div class="info">
-          <div class="result-title">${titleOf(item)}</div>
-          <div class="meta">${meta}</div>
-        </div>
+      <div class="result ${open ? 'open' : ''}" data-testid="result" data-id=${item.id}>
         <button
           type="button"
-          data-testid="request"
-          ?disabled=${disabled}
-          @click=${() => void this._onRequest(item)}
+          class="badge"
+          aria-expanded=${open ? 'true' : 'false'}
+          @click=${() => void this._openResult(item)}
         >
-          ${label}
+          <div class="poster">${picture ? html`<img src=${picture} alt="" />` : html`<span>${item.media_type === 'movie' ? 'Film' : 'TV'}</span>`}</div>
+          <div class="info">
+            <div class="result-title">${titleOf(item)}</div>
+            <div class="meta">${meta}</div>
+          </div>
+          ${badge ? html`<span class="status status-${badge.toLowerCase()}" data-testid="result-badge">${badge}</span>` : ''}
         </button>
+        ${open
+          ? html`<div class="reveal" data-testid="action-reveal"><div class="reveal-clip">${this._renderPicker()}</div></div>`
+          : ''}
       </div>
     `;
   }
@@ -215,77 +224,101 @@ export class SeerrRequestCard extends LitElement {
       return html``;
     }
     const known = this._knownSeasons.length > 0;
+    const movie = item.media_type !== 'tv';
     return html`
-      <section class="picker" data-testid="season-picker">
-        <h3>Seasons for ${titleOf(item)}</h3>
-        ${known
-          ? html`
-              <label class="check">
-                <input
-                  type="checkbox"
-                  data-testid="select-all"
-                  .checked=${this._selectedSeasons.size === this._knownSeasons.length}
-                  @change=${this._toggleAll}
-                />
-                Select all
-              </label>
-              <div class="season-grid">
-                ${this._knownSeasons.map(
-                  (season) => html`
-                    <label class="check">
-                      <input
-                        type="checkbox"
-                        data-testid="season"
-                        data-season=${season.season_number}
-                        .checked=${this._selectedSeasons.has(season.season_number)}
-                        @change=${(event: Event) =>
-                          this._toggleSeason(season.season_number, (event.target as HTMLInputElement).checked)}
-                      />
-                      Season ${season.season_number}
-                      ${season.episode_count ? html`<span class="meta">${season.episode_count} episodes</span>` : ''}
-                    </label>
-                  `,
-                )}
-              </div>
-            `
+      <section class="picker" data-testid=${movie ? 'movie-actions' : 'season-picker'}>
+        ${movie
+          ? ''
           : html`
-              <label class="check">
-                <input
-                  type="checkbox"
-                  data-testid="all-seasons"
-                  .checked=${this._allSeasons}
-                  @change=${(event: Event) => {
-                    this._allSeasons = (event.target as HTMLInputElement).checked;
-                  }}
-                />
-                All seasons
-              </label>
-              <label class="manual">
-                Season numbers
-                <input
-                  data-testid="season-numbers"
-                  placeholder="1, 2, 4"
-                  .value=${this._seasonText}
-                  @input=${(event: Event) => {
-                    this._seasonText = (event.target as HTMLInputElement).value;
-                  }}
-                />
-              </label>
-              <p class="hint">Leave the numbers empty to request every season.</p>
+              <div class="eyebrow">Seasons</div>
+              ${this._seasonsLoading
+                ? html`<p class="hint" data-testid="seasons-loading">Looking up seasons…</p>`
+                : known
+                  ? this._renderSeasonButtons()
+                  : this._renderUnknownSeasons()}
             `}
         ${this._pickerError ? html`<p class="error">${this._pickerError}</p>` : ''}
-        <div class="picker-actions">
-          <button type="button" data-testid="cancel-seasons" @click=${this._closePicker}>Cancel</button>
-          <button
-            type="button"
-            data-testid="confirm-seasons"
-            ?disabled=${this._requestingId === item.id}
-            @click=${() => void this._confirmSeasons()}
-          >
-            Request
-          </button>
-        </div>
+        ${this._renderActionButtons(item)}
       </section>
+    `;
+  }
+
+  private _renderActionButtons(item: SearchItem): TemplateResult {
+    const blocked = blockedStatusLabel(item) !== null || this._requestedIds.has(item.id);
+    const busy = this._requestingId === item.id;
+    return html`
+      <div class="picker-actions">
+        <button type="button" class="ghost" data-testid="cancel-seasons" @click=${this._closePicker}>Cancel</button>
+        <button
+          type="button"
+          data-testid="confirm-seasons"
+          ?disabled=${busy || blocked || this._seasonsLoading}
+          @click=${() => void this._confirmSeasons()}
+        >
+          ${busy ? 'Requesting…' : 'Request'}
+        </button>
+      </div>
+    `;
+  }
+
+  private _renderSeasonButtons(): TemplateResult {
+    const numbers = this._knownSeasons.map((season) => season.season_number);
+    const allOn = numbers.every((season) => this._selectedSeasons.has(season));
+    return html`
+      <div class="season-grid" data-testid="season-buttons" role="group">
+        ${numbers.map(
+          (season) => html`
+            <button
+              type="button"
+              class="seg"
+              data-testid="season"
+              data-season=${season}
+              aria-pressed=${this._selectedSeasons.has(season) ? 'true' : 'false'}
+              @click=${() => this._pressSeason(season)}
+            >
+              ${season}
+            </button>
+          `,
+        )}
+        <button type="button" class="seg" data-testid="select-all" aria-pressed=${allOn ? 'true' : 'false'} @click=${this._pressAll}>
+          All
+        </button>
+      </div>
+    `;
+  }
+
+  private _renderUnknownSeasons(): TemplateResult {
+    return html`
+      <div class="season-grid" role="group">
+        <button
+          type="button"
+          class="seg"
+          data-testid="all-seasons"
+          aria-pressed=${this._allSeasons ? 'true' : 'false'}
+          @click=${this._pressUnknownAll}
+        >
+          All
+        </button>
+      </div>
+      <label class="manual">
+        Season numbers
+        <input
+          data-testid="season-numbers"
+          placeholder="1, 2, 4"
+          .value=${this._seasonText}
+          @input=${(event: Event) => {
+            this._seasonText = (event.target as HTMLInputElement).value;
+            if (this._seasonText.trim()) {
+              this._allSeasons = false;
+            }
+          }}
+        />
+      </label>
+      <p class="hint">
+        ${this.config.tmdb_api_key?.trim()
+          ? 'Type season numbers, or leave them empty with All selected.'
+          : 'Add a TMDB API key in the card settings to list the seasons. You can still type them here.'}
+      </p>
     `;
   }
 
@@ -325,6 +358,7 @@ export class SeerrRequestCard extends LitElement {
       this._results = [];
       this._error = null;
       this._loading = false;
+      this._closePicker();
       return;
     }
     this._loading = true;
@@ -335,12 +369,14 @@ export class SeerrRequestCard extends LitElement {
         return;
       }
       this._results = results;
+      this._closePickerUnlessListed(results);
     } catch (err) {
       if (token !== this._searchToken) {
         return;
       }
       this._results = [];
       this._error = errorMessage(err);
+      this._closePicker();
     } finally {
       if (token === this._searchToken) {
         this._loading = false;
@@ -428,31 +464,92 @@ export class SeerrRequestCard extends LitElement {
     }
   }
 
-  private async _onRequest(item: SearchItem): Promise<void> {
-    if (opensSeasonPicker(item)) {
-      const seasons = seasonsForTitle(this._requests, item.id);
-      this._picker = item;
-      this._knownSeasons = seasons;
-      this._selectedSeasons = new Set(seasons.map((season) => season.season_number));
-      this._allSeasons = true;
-      this._seasonText = '';
-      this._pickerError = null;
+  private _seasonsFor(item: SearchItem): SeasonInfo[] {
+    const fromRequests = seasonsForTitle(this._requests, item.id);
+    if (fromRequests.length > 0) {
+      return fromRequests;
+    }
+    const fromResult = seasonInfosFromMedia(item);
+    if (fromResult.length > 0) {
+      return fromResult;
+    }
+    return this._lookedUpSeasons.get(item.id) ?? [];
+  }
+
+  private _applyKnownSeasons(seasons: SeasonInfo[]): void {
+    this._knownSeasons = seasons;
+    this._selectedSeasons = new Set(seasons.map((season) => season.season_number));
+    this._allSeasons = true;
+  }
+
+  private async _openResult(item: SearchItem): Promise<void> {
+    const alreadyOpen = this._picker?.id === item.id && this._picker.media_type === item.media_type;
+    if (alreadyOpen) {
+      this._closePicker();
       return;
     }
-    await this._submit(item);
+    if (item.media_type !== 'tv') {
+      this._seasonLookup += 1;
+      this._picker = item;
+      this._pickerError = null;
+      this._seasonsLoading = false;
+      this._knownSeasons = [];
+      return;
+    }
+    const token = ++this._seasonLookup;
+    const known = this._seasonsFor(item);
+    this._picker = item;
+    this._pickerError = null;
+    this._seasonText = '';
+    this._applyKnownSeasons(known);
+    if (known.length > 0) {
+      this._seasonsLoading = false;
+      return;
+    }
+    const apiKey = this.config.tmdb_api_key?.trim() ?? '';
+    if (!apiKey) {
+      this._seasonsLoading = false;
+      return;
+    }
+    this._seasonsLoading = true;
+    try {
+      const seasons = await lookupTmdbSeasons(item.id, apiKey);
+      if (token !== this._seasonLookup || this._picker?.id !== item.id) {
+        return;
+      }
+      if (seasons.length > 0) {
+        this._lookedUpSeasons.set(item.id, seasons);
+      }
+      this._applyKnownSeasons(seasons);
+    } catch {
+      if (token !== this._seasonLookup) {
+        return;
+      }
+      this._applyKnownSeasons([]);
+    } finally {
+      if (token === this._seasonLookup) {
+        this._seasonsLoading = false;
+      }
+    }
   }
 
-  private _toggleAll(event: Event): void {
-    const checked = (event.target as HTMLInputElement).checked;
-    this._selectedSeasons = checked ? new Set(this._knownSeasons.map((season) => season.season_number)) : new Set();
+  private _pressAll(): void {
+    this._selectedSeasons = new Set(this._knownSeasons.map((season) => season.season_number));
   }
 
-  private _toggleSeason(season: number, checked: boolean): void {
+  private _pressUnknownAll(): void {
+    this._allSeasons = !this._allSeasons;
+    if (this._allSeasons) {
+      this._seasonText = '';
+    }
+  }
+
+  private _pressSeason(season: number): void {
     const next = new Set(this._selectedSeasons);
-    if (checked) {
-      next.add(season);
-    } else {
+    if (next.has(season)) {
       next.delete(season);
+    } else {
+      next.add(season);
     }
     this._selectedSeasons = next;
   }
@@ -462,9 +559,27 @@ export class SeerrRequestCard extends LitElement {
     this._pickerError = null;
   }
 
+  private _closePickerUnlessListed(results: SearchItem[]): void {
+    const picker = this._picker;
+    if (!picker) {
+      return;
+    }
+    const stillListed = results.some((item) => item.id === picker.id && item.media_type === picker.media_type);
+    if (!stillListed) {
+      this._closePicker();
+    }
+  }
+
   private async _confirmSeasons(): Promise<void> {
     const item = this._picker;
     if (!item) {
+      return;
+    }
+    if (this._seasonsLoading) {
+      return;
+    }
+    if (item.media_type !== 'tv') {
+      await this._submit(item);
       return;
     }
     if (this._knownSeasons.length > 0) {
@@ -473,7 +588,8 @@ export class SeerrRequestCard extends LitElement {
         this._pickerError = 'Select at least one season.';
         return;
       }
-      await this._submit(item, seasons);
+      const everySeason = this._knownSeasons.every((season) => this._selectedSeasons.has(season.season_number));
+      await this._submit(item, everySeason ? undefined : seasons);
       return;
     }
 
@@ -590,16 +706,53 @@ export class SeerrRequestCard extends LitElement {
       display: flex;
       flex-direction: column;
       gap: 8px;
+      max-height: min(70vh, 32rem);
+      overflow-x: hidden;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior-y: contain;
+      touch-action: pan-y;
     }
 
     .result,
     .latest {
       display: flex;
-      align-items: center;
       gap: 12px;
       padding: 8px;
       border-radius: 8px;
       background: var(--secondary-background-color, #f4f4f4);
+    }
+
+    .result {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .latest {
+      align-items: center;
+    }
+
+    button.badge {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+      min-width: 0;
+      margin: 0;
+      padding: 0;
+      border: none;
+      border-radius: 0;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      font-weight: 400;
+      text-align: left;
+      text-transform: none;
+      cursor: pointer;
+    }
+
+    button.badge .status {
+      margin-top: 0;
     }
 
     .latest.empty {
@@ -677,37 +830,117 @@ export class SeerrRequestCard extends LitElement {
       cursor: default;
     }
 
+    button.ghost {
+      background: transparent;
+      color: var(--primary-text-color, #111);
+      border: 1px solid var(--divider-color, #ccc);
+    }
+
+    .reveal {
+      display: grid;
+      grid-template-rows: 0fr;
+      animation: season-slide 420ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .reveal-clip {
+      min-height: 0;
+      overflow: hidden;
+    }
+
     .picker {
       display: flex;
       flex-direction: column;
       gap: 8px;
-      padding: 12px;
-      border-radius: 8px;
-      background: var(--secondary-background-color, #f4f4f4);
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--divider-color, #ccc);
+      opacity: 0;
+      transform: translateY(-12px);
+      animation: season-rise 420ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
 
-    .picker h3 {
-      margin: 0;
-      font-size: 15px;
+    @keyframes season-slide {
+      to {
+        grid-template-rows: 1fr;
+      }
     }
 
-    .check,
+    @keyframes season-rise {
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .reveal,
+      .picker {
+        animation: none;
+        grid-template-rows: 1fr;
+        opacity: 1;
+        transform: none;
+      }
+    }
+
     .manual {
       display: flex;
-      align-items: center;
+      flex-direction: column;
+      align-items: stretch;
       gap: 8px;
       font-size: 14px;
     }
 
-    .manual {
-      flex-direction: column;
-      align-items: stretch;
-    }
-
     .season-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-      gap: 8px;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px 0;
+    }
+
+    button.seg {
+      width: 100%;
+      min-width: 0;
+      margin: 0;
+      border-radius: 0;
+      border: 1px solid var(--divider-color, #888);
+      border-left-width: 0;
+      padding: 8px 0;
+      background: transparent;
+      color: var(--primary-text-color, #111);
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .season-grid button.seg:nth-child(4n + 1) {
+      border-left-width: 1px;
+      border-radius: 16px 0 0 16px;
+    }
+
+    .season-grid button.seg:nth-child(4n) {
+      border-radius: 0 16px 16px 0;
+    }
+
+    .season-grid button.seg:last-child {
+      border-top-right-radius: 16px;
+      border-bottom-right-radius: 16px;
+    }
+
+    .season-grid button.seg:nth-child(4n + 1):last-child {
+      border-radius: 16px;
+    }
+
+    button.seg[aria-pressed='true'] {
+      z-index: 1;
+      background: var(--primary-color, #03a9f4);
+      border-color: var(--primary-color, #03a9f4);
+      color: var(--text-primary-color, #fff);
+    }
+
+    button.seg[aria-pressed='true']:has(+ button.seg[aria-pressed='true']:not(:nth-child(4n + 1))) {
+      border-right-color: transparent;
+    }
+
+    button.seg[aria-pressed='true'] + button.seg[aria-pressed='true']:not(:nth-child(4n + 1)) {
+      box-shadow: inset 2px 0 0 #fff;
     }
 
     .picker-actions {
