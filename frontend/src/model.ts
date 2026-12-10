@@ -176,15 +176,59 @@ export function seasonButtonRows(seasonNumbers: number[]): number[][] {
   return rows;
 }
 
+const MAX_SEASON_COUNT = 80;
+
+export function seasonInfosFromCount(count: number): SeasonInfo[] {
+  if (!Number.isInteger(count) || count < 1 || count > MAX_SEASON_COUNT) {
+    return [];
+  }
+  return Array.from({ length: count }, (_, index) => ({ season_number: index + 1 }));
+}
+
+function seasonNumberOf(season: unknown): number | null {
+  if (typeof season === 'number' && Number.isInteger(season)) {
+    return season;
+  }
+  if (!season || typeof season !== 'object') {
+    return null;
+  }
+  const record = season as { season_number?: unknown; seasonNumber?: unknown };
+  const number = Number(record.season_number ?? record.seasonNumber);
+  return Number.isInteger(number) ? number : null;
+}
+
+/** Season buttons from a Seerr media object, when it already lists them. */
+export function seasonInfosFromMedia(media: unknown): SeasonInfo[] {
+  if (!media || typeof media !== 'object') {
+    return [];
+  }
+  const record = media as {
+    seasons?: unknown;
+    number_of_seasons?: unknown;
+    numberOfSeasons?: unknown;
+  };
+  if (Array.isArray(record.seasons)) {
+    const numbers = record.seasons
+      .map(seasonNumberOf)
+      .filter((number): number is number => number !== null && number > 0 && number <= MAX_SEASON_COUNT);
+    if (numbers.length > 0) {
+      return [...new Set(numbers)].sort((a, b) => a - b).map((season_number) => ({ season_number }));
+    }
+  }
+  const count = Number(record.number_of_seasons ?? record.numberOfSeasons);
+  return Number.isInteger(count) ? seasonInfosFromCount(count) : [];
+}
+
 export function seasonsForTitle(requests: SeerrRequest[], tmdbId: number): SeasonInfo[] {
   for (const request of requests) {
     const media = request.media;
-    if (!media || tmdbIdOf(media) !== tmdbId || !Array.isArray(media.seasons)) {
+    if (!media || tmdbIdOf(media) !== tmdbId) {
       continue;
     }
-    return media.seasons
-      .filter((season) => Number(season.season_number) > 0)
-      .sort((a, b) => a.season_number - b.season_number);
+    const seasons = seasonInfosFromMedia(media);
+    if (seasons.length > 0) {
+      return seasons;
+    }
   }
   return [];
 }

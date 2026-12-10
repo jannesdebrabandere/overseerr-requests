@@ -1,7 +1,7 @@
 import { LitElement, css, html, type PropertyValues, type TemplateResult } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 
-import { getRequests, requestMedia, searchMedia } from './api';
+import { getRequests, lookupSeasonCount, requestMedia, searchMedia } from './api';
 import './editor';
 import {
   blockedStatusLabel,
@@ -12,6 +12,8 @@ import {
   pickNewestRequest,
   posterUrl,
   seasonButtonRows,
+  seasonInfosFromCount,
+  seasonInfosFromMedia,
   seasonSummary,
   seasonsForTitle,
   statusLabel,
@@ -99,6 +101,8 @@ export class SeerrRequestCard extends LitElement {
 
   @state() private _pickerError: string | null = null;
 
+  @state() private _seasonsLoading = false;
+
   private _searchTimer?: ReturnType<typeof setTimeout>;
 
   private _searchToken = 0;
@@ -108,6 +112,10 @@ export class SeerrRequestCard extends LitElement {
   private _eventEntityId: string | null = null;
 
   private _eventBaseline: string | null = null;
+
+  private _seasonLookup = 0;
+
+  private readonly _seasonCounts = new Map<number, number>();
 
   public setConfig(config: SeerrRequestCardConfig): void {
     if (!config) {
@@ -228,14 +236,18 @@ export class SeerrRequestCard extends LitElement {
     return html`
       <section class="picker" data-testid="season-picker">
         <div class="eyebrow">Seasons</div>
-        ${known ? this._renderSeasonButtons() : this._renderUnknownSeasons()}
+        ${this._seasonsLoading
+          ? html`<p class="hint" data-testid="seasons-loading">Looking up seasons…</p>`
+          : known
+            ? this._renderSeasonButtons()
+            : this._renderUnknownSeasons()}
         ${this._pickerError ? html`<p class="error">${this._pickerError}</p>` : ''}
         <div class="picker-actions">
           <button type="button" class="ghost" data-testid="cancel-seasons" @click=${this._closePicker}>Cancel</button>
           <button
             type="button"
             data-testid="confirm-seasons"
-            ?disabled=${this._requestingId === item.id}
+            ?disabled=${this._requestingId === item.id || this._seasonsLoading}
             @click=${() => void this._confirmSeasons()}
           >
             Request
@@ -463,18 +475,60 @@ export class SeerrRequestCard extends LitElement {
     }
   }
 
+  private _seasonsFor(item: SearchItem): SeasonInfo[] {
+    const fromRequests = seasonsForTitle(this._requests, item.id);
+    if (fromRequests.length > 0) {
+      return fromRequests;
+    }
+    const fromResult = seasonInfosFromMedia(item);
+    if (fromResult.length > 0) {
+      return fromResult;
+    }
+    const cached = this._seasonCounts.get(item.id);
+    return cached ? seasonInfosFromCount(cached) : [];
+  }
+
+  private _applyKnownSeasons(seasons: SeasonInfo[]): void {
+    this._knownSeasons = seasons;
+    this._selectedSeasons = new Set(seasons.map((season) => season.season_number));
+    this._allSeasons = true;
+  }
+
   private async _onRequest(item: SearchItem): Promise<void> {
-    if (opensSeasonPicker(item)) {
-      const seasons = seasonsForTitle(this._requests, item.id);
-      this._picker = item;
-      this._knownSeasons = seasons;
-      this._selectedSeasons = new Set(seasons.map((season) => season.season_number));
-      this._allSeasons = true;
-      this._seasonText = '';
-      this._pickerError = null;
+    if (!opensSeasonPicker(item)) {
+      await this._submit(item);
       return;
     }
-    await this._submit(item);
+    const token = ++this._seasonLookup;
+    const known = this._seasonsFor(item);
+    this._picker = item;
+    this._pickerError = null;
+    this._seasonText = '';
+    this._applyKnownSeasons(known);
+    if (known.length > 0) {
+      this._seasonsLoading = false;
+      return;
+    }
+    this._seasonsLoading = true;
+    try {
+      const count = await lookupSeasonCount(item.id);
+      if (token !== this._seasonLookup || this._picker?.id !== item.id) {
+        return;
+      }
+      if (count) {
+        this._seasonCounts.set(item.id, count);
+      }
+      this._applyKnownSeasons(count ? seasonInfosFromCount(count) : []);
+    } catch {
+      if (token !== this._seasonLookup) {
+        return;
+      }
+      this._applyKnownSeasons([]);
+    } finally {
+      if (token === this._seasonLookup) {
+        this._seasonsLoading = false;
+      }
+    }
   }
 
   private _pressAll(): void {
@@ -519,13 +573,17 @@ export class SeerrRequestCard extends LitElement {
     if (!item) {
       return;
     }
+    if (this._seasonsLoading) {
+      return;
+    }
     if (this._knownSeasons.length > 0) {
       const seasons = [...this._selectedSeasons].sort((a, b) => a - b);
       if (seasons.length === 0) {
         this._pickerError = 'Select at least one season.';
         return;
       }
-      await this._submit(item, seasons);
+      const everySeason = this._knownSeasons.every((season) => this._selectedSeasons.has(season.season_number));
+      await this._submit(item, everySeason ? undefined : seasons);
       return;
     }
 

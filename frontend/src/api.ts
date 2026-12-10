@@ -43,6 +43,27 @@ export async function loadLatestRequest(hass: HomeAssistant, configEntryId: stri
   return pickNewestRequest(await getRequests(hass, configEntryId));
 }
 
+/** Season count for a TMDB series id. Search results do not include one. */
+export async function lookupSeasonCount(tmdbId: number): Promise<number | null> {
+  const query = `SELECT ?seasons WHERE { ?item wdt:P4983 "${tmdbId}" . ?item wdt:P2437 ?seasons . } LIMIT 1`;
+  const url = `https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(query)}`;
+  const response = await fetch(url, {
+    headers: { Accept: 'application/sparql-results+json' },
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!response.ok) {
+    return null;
+  }
+  const body = (await response.json()) as {
+    results?: { bindings?: Array<{ seasons?: { value?: string } }> };
+  };
+  const count = Number(body.results?.bindings?.[0]?.seasons?.value);
+  if (!Number.isInteger(count) || count < 1 || count > 80) {
+    return null;
+  }
+  return count;
+}
+
 export async function requestMedia(
   hass: HomeAssistant,
   configEntryId: string,

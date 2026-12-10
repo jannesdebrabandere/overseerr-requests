@@ -37,7 +37,7 @@ name: Request something
 
 ## What it does
 
-Search calls `overseerr.search_media`. A movie request calls `overseerr.request_media`. A TV show opens a season picker and then calls the same action with the chosen season numbers. Leaving seasons out asks Seerr for every season.
+Search calls `overseerr.search_media`. Those results identify a series, but they do not include how many seasons it has. When Seerr has already returned that series on `overseerr.get_requests`, the card uses that season list. Otherwise it looks the season count up from the TMDB id and shows a button for each season. A movie request calls `overseerr.request_media`. A TV show opens the season picker and then calls the same action with the chosen season numbers. Leaving every season selected omits `seasons`, which asks Seerr for all of them.
 
 Titles that are already available, pending, processing, or blocked show that status instead of a request button.
 
