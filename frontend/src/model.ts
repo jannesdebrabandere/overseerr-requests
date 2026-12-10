@@ -81,10 +81,6 @@ export function blockedStatusLabel(item: SearchItem): string | null {
   }
 }
 
-export function opensSeasonPicker(item: SearchItem): boolean {
-  return item.media_type === 'tv' && blockedStatusLabel(item) === null;
-}
-
 export function mediaTypeOf(media: RequestMediaDetails | undefined): 'movie' | 'tv' {
   const explicit = media?.media_info?.media_type ?? media?.media_type;
   if (explicit === 'tv' || explicit === 'movie') {

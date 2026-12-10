@@ -7,7 +7,6 @@ import {
   blockedStatusLabel,
   errorMessage,
   lastRequestFromEvent,
-  opensSeasonPicker,
   parseSeasonNumbers,
   pickNewestRequest,
   posterUrl,
@@ -146,7 +145,7 @@ export class SeerrRequestCard extends LitElement {
       this._applyEventUpdate();
     }
     if (changed.has('_picker') && this._picker) {
-      const reveal = this.renderRoot.querySelector('[data-testid="season-reveal"]');
+      const reveal = this.renderRoot.querySelector('[data-testid="action-reveal"]');
       const scroll = () => reveal?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       if (reveal && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         reveal.addEventListener('animationend', () => scroll(), { once: true });
@@ -191,42 +190,29 @@ export class SeerrRequestCard extends LitElement {
   private _renderResult(item: SearchItem): TemplateResult {
     const blocked = blockedStatusLabel(item);
     const requested = this._requestedIds.has(item.id);
-    const busy = this._requestingId === item.id;
     const year = yearOf(item);
     const meta = [item.media_type === 'movie' ? 'Movie' : 'TV show', year].filter(Boolean).join(' · ');
-    let label = 'Request';
-    if (requested) {
-      label = 'Requested';
-    } else if (busy) {
-      label = 'Requesting…';
-    } else if (blocked) {
-      label = blocked;
-    }
-    const disabled = busy || requested || blocked !== null;
+    const badge = requested ? 'Requested' : blocked;
     const picture = posterUrl(item.poster_path);
     const open = this._picker?.id === item.id && this._picker.media_type === item.media_type;
 
     return html`
       <div class="result ${open ? 'open' : ''}" data-testid="result" data-id=${item.id}>
-        <div class="result-main">
+        <button
+          type="button"
+          class="badge"
+          aria-expanded=${open ? 'true' : 'false'}
+          @click=${() => void this._openResult(item)}
+        >
           <div class="poster">${picture ? html`<img src=${picture} alt="" />` : html`<span>${item.media_type === 'movie' ? 'Film' : 'TV'}</span>`}</div>
           <div class="info">
             <div class="result-title">${titleOf(item)}</div>
             <div class="meta">${meta}</div>
           </div>
-          ${open
-            ? ''
-            : html`<button
-                type="button"
-                data-testid="request"
-                ?disabled=${disabled}
-                @click=${() => void this._onRequest(item)}
-              >
-                ${label}
-              </button>`}
-        </div>
+          ${badge ? html`<span class="status status-${badge.toLowerCase()}" data-testid="result-badge">${badge}</span>` : ''}
+        </button>
         ${open
-          ? html`<div class="reveal" data-testid="season-reveal"><div class="reveal-clip">${this._renderPicker()}</div></div>`
+          ? html`<div class="reveal" data-testid="action-reveal"><div class="reveal-clip">${this._renderPicker()}</div></div>`
           : ''}
       </div>
     `;
@@ -238,27 +224,40 @@ export class SeerrRequestCard extends LitElement {
       return html``;
     }
     const known = this._knownSeasons.length > 0;
+    const movie = item.media_type !== 'tv';
     return html`
-      <section class="picker" data-testid="season-picker">
-        <div class="eyebrow">Seasons</div>
-        ${this._seasonsLoading
-          ? html`<p class="hint" data-testid="seasons-loading">Looking up seasons…</p>`
-          : known
-            ? this._renderSeasonButtons()
-            : this._renderUnknownSeasons()}
+      <section class="picker" data-testid=${movie ? 'movie-actions' : 'season-picker'}>
+        ${movie
+          ? ''
+          : html`
+              <div class="eyebrow">Seasons</div>
+              ${this._seasonsLoading
+                ? html`<p class="hint" data-testid="seasons-loading">Looking up seasons…</p>`
+                : known
+                  ? this._renderSeasonButtons()
+                  : this._renderUnknownSeasons()}
+            `}
         ${this._pickerError ? html`<p class="error">${this._pickerError}</p>` : ''}
-        <div class="picker-actions">
-          <button type="button" class="ghost" data-testid="cancel-seasons" @click=${this._closePicker}>Cancel</button>
-          <button
-            type="button"
-            data-testid="confirm-seasons"
-            ?disabled=${this._requestingId === item.id || this._seasonsLoading}
-            @click=${() => void this._confirmSeasons()}
-          >
-            Request
-          </button>
-        </div>
+        ${this._renderActionButtons(item)}
       </section>
+    `;
+  }
+
+  private _renderActionButtons(item: SearchItem): TemplateResult {
+    const blocked = blockedStatusLabel(item) !== null || this._requestedIds.has(item.id);
+    const busy = this._requestingId === item.id;
+    return html`
+      <div class="picker-actions">
+        <button type="button" class="ghost" data-testid="cancel-seasons" @click=${this._closePicker}>Cancel</button>
+        <button
+          type="button"
+          data-testid="confirm-seasons"
+          ?disabled=${busy || blocked || this._seasonsLoading}
+          @click=${() => void this._confirmSeasons()}
+        >
+          ${busy ? 'Requesting…' : 'Request'}
+        </button>
+      </div>
     `;
   }
 
@@ -483,9 +482,18 @@ export class SeerrRequestCard extends LitElement {
     this._allSeasons = true;
   }
 
-  private async _onRequest(item: SearchItem): Promise<void> {
-    if (!opensSeasonPicker(item)) {
-      await this._submit(item);
+  private async _openResult(item: SearchItem): Promise<void> {
+    const alreadyOpen = this._picker?.id === item.id && this._picker.media_type === item.media_type;
+    if (alreadyOpen) {
+      this._closePicker();
+      return;
+    }
+    if (item.media_type !== 'tv') {
+      this._seasonLookup += 1;
+      this._picker = item;
+      this._pickerError = null;
+      this._seasonsLoading = false;
+      this._knownSeasons = [];
       return;
     }
     const token = ++this._seasonLookup;
@@ -568,6 +576,10 @@ export class SeerrRequestCard extends LitElement {
       return;
     }
     if (this._seasonsLoading) {
+      return;
+    }
+    if (item.media_type !== 'tv') {
+      await this._submit(item);
       return;
     }
     if (this._knownSeasons.length > 0) {
@@ -694,6 +706,12 @@ export class SeerrRequestCard extends LitElement {
       display: flex;
       flex-direction: column;
       gap: 8px;
+      max-height: min(70vh, 32rem);
+      overflow-x: hidden;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior-y: contain;
+      touch-action: pan-y;
     }
 
     .result,
@@ -714,11 +732,27 @@ export class SeerrRequestCard extends LitElement {
       align-items: center;
     }
 
-    .result-main {
+    button.badge {
       display: flex;
       align-items: center;
       gap: 12px;
+      width: 100%;
       min-width: 0;
+      margin: 0;
+      padding: 0;
+      border: none;
+      border-radius: 0;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      font-weight: 400;
+      text-align: left;
+      text-transform: none;
+      cursor: pointer;
+    }
+
+    button.badge .status {
+      margin-top: 0;
     }
 
     .latest.empty {

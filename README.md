@@ -5,8 +5,8 @@ A Lovelace card for searching Seerr and requesting movies or specific TV seasons
 It uses the built-in Seerr integration in Home Assistant 2026.8 or newer. The integration is named Seerr. Its actions still use the `overseerr` domain.
 
 - Search as you type
-- Request a movie in one tap
-- Choose TV seasons, or request every season
+- Tap a movie to slide out Request and Cancel
+- Tap a series to slide out its seasons, plus Request and Cancel
 - Show the newest movie or series and its status
 
 ## Install
@@ -39,7 +39,7 @@ tmdb_api_key: YOUR_TMDB_V3_API_KEY
 
 ## What it does
 
-Search calls `overseerr.search_media`. Those results identify a series, but they do not include how many seasons it has. When Seerr has already returned that series on `overseerr.get_requests`, the card uses that season list. Otherwise, with a TMDB API key, it asks TMDB for `GET /3/tv/{id}` and shows a button for each season except specials. A movie request calls `overseerr.request_media`. A TV show opens the season picker and then calls the same action with the chosen season numbers. Leaving every season selected omits `seasons`, which asks Seerr for all of them.
+Search calls `overseerr.search_media`. Those results identify a series, but they do not include how many seasons it has. When Seerr has already returned that series on `overseerr.get_requests`, the card uses that season list. Otherwise, with a TMDB API key, it asks TMDB for `GET /3/tv/{id}` and shows a button for each season except specials. Tapping a result slides the actions out under that title. A movie shows Request and Cancel, and Request calls `overseerr.request_media`. A TV show shows the season picker and those same buttons, then calls the same action with the chosen season numbers. The result list scrolls on a phone. Leaving every season selected omits `seasons`, which asks Seerr for all of them.
 
 Titles that are already available, pending, processing, or blocked show that status instead of a request button.
 
